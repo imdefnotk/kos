@@ -19,10 +19,18 @@
 //   from kos-input:  menu  (Xbox button tap: open or close the Quick Menu)
 //                    home  (Xbox button hold: K.OS Home)
 //                    close (close the Quick Menu)
-//   to kos-input:    menu-open / menu-closed (while open, the controller drives
-//                    only the menu, the game gets nothing)
+//                    pad <BUTTON> <1|0> (a controller button down or up, sent
+//                    only while K.OS Home or the Quick Menu is in front)
+//                    pads <count> (number of connected controllers)
+//   to kos-input:    ui-on / ui-off (K.OS Home or the Quick Menu is in front or
+//                    not: while on, the controller drives K.OS and the game gets
+//                    nothing)
+//                    menu-open / menu-closed
 //                    key <KEY_A+KEY_B> (press keys in the app in front, for
 //                    example Shift+Tab for the Steam overlay)
+// K.OS Home and the Quick Menu never read the controller themselves (the
+// Chromium Gamepad API lost it around game launches). This program passes each
+// "pad" press to whichever of the two is in front.
 'use strict';
 
 const { app, BrowserWindow, Menu, ipcMain, screen } = require('electron');
@@ -59,6 +67,9 @@ let menuOpen = false;
 let menuShownAt = 0;
 let menuReady = false;
 const linkClients = new Set();
+let padCount = 0;        // controllers connected, as told by kos-input
+let uiOn = false;        // last ui-on / ui-off sent to kos-input
+let uiOffTimer = null;
 let quitting = false;
 let introDone = !WANT_INTRO;
 let helperUp = false;
@@ -201,6 +212,9 @@ function createWindow() {
     win.show();
     win.focus();
   });
+  // K.OS Home in front or not decides where the controller goes
+  win.on('focus', updateUi);
+  win.on('blur', updateUi);
   // Nothing may close K.OS Home except K.OS itself
   win.on('close', (e) => {
     if (!quitting) {
@@ -287,6 +301,73 @@ function tellInput(line) {
   }
 }
 
+/* ---------- Controller: kos-input -> K.OS Home or the Quick Menu ---------- */
+
+function alive(w) { return w && !w.isDestroyed(); }
+
+function homeInFront() {
+  return alive(win) && win.isVisible() && win.isFocused();
+}
+
+function kosInFront() {
+  return menuOpen || homeInFront();
+}
+
+// Tells kos-input whether K.OS is in front. "On" goes out at once. "Off" waits
+// a moment, so the short gap while the Quick Menu closes over K.OS Home does
+// not hand the controller to Steam for a split second.
+function updateUi() {
+  if (kosInFront()) {
+    clearTimeout(uiOffTimer);
+    uiOffTimer = null;
+    if (!uiOn) {
+      uiOn = true;
+      tellInput('ui-on');
+      console.log('K.OS link: K.OS in front, controller drives K.OS');
+    }
+  } else if (uiOn && !uiOffTimer) {
+    uiOffTimer = setTimeout(() => {
+      uiOffTimer = null;
+      if (uiOn && !kosInFront()) {
+        uiOn = false;
+        tellInput('ui-off');
+        console.log('K.OS link: K.OS not in front, controller goes to the game or app');
+      }
+    }, 200);
+  }
+}
+
+function padLinkInfo(target) {
+  // Tells a page whether kos-input is there (then the page ignores the
+  // Gamepad API) and how many controllers are connected
+  for (const w of target ? [target] : [win, menuWin]) {
+    if (alive(w)) { w.webContents.send('kos-pad-link', linkClients.size > 0, padCount); }
+  }
+}
+
+function routePad(name, down) {
+  if (menuOpen) {
+    if (alive(menuWin)) { menuWin.webContents.send('kos-pad', name, down); }
+  } else if (homeInFront()) {
+    win.webContents.send('kos-pad', name, down);
+  }
+  // Nothing in front that is K.OS: drop it (kos-input is about to hear ui-off)
+}
+
+function padReset() {
+  // Every button up, for example when the controller moves between K.OS Home
+  // and the Quick Menu or kos-input goes away
+  for (const w of [win, menuWin]) {
+    if (alive(w)) { w.webContents.send('kos-pad-reset'); }
+  }
+}
+
+ipcMain.on('kos-pad-hello', (e) => {
+  if ((alive(win) && e.sender === win.webContents) || (alive(menuWin) && e.sender === menuWin.webContents)) {
+    e.sender.send('kos-pad-link', linkClients.size > 0, padCount);
+  }
+});
+
 function createMenuWindow() {
   // Full screen over the game. It must be resizable: a fixed-size window is
   // not made full screen on Wayland, and stayed a small box in the corner.
@@ -357,7 +438,9 @@ function showMenu() {
   menuWin.show();
   if (!menuWin.isFullScreen()) { menuWin.setFullScreen(true); }
   menuWin.focus();
+  padReset();
   tellInput('menu-open');
+  updateUi();
 }
 
 function hideMenu() {
@@ -367,7 +450,9 @@ function hideMenu() {
     menuWin.webContents.send('kos-menu-hide');
     menuWin.hide();
   }
+  padReset();
   tellInput('menu-closed');
+  updateUi();
 }
 
 function goHome() {
@@ -388,6 +473,13 @@ function handleLink(line) {
   if (cmd === 'menu') { if (menuOpen) { hideMenu(); } else { showMenu(); } }
   else if (cmd === 'home') { goHome(); }
   else if (cmd === 'close') { hideMenu(); }
+  else if (cmd.startsWith('pad ')) {
+    const m = /^pad ([A-Z]{1,5}) ([01])$/.exec(cmd);
+    if (m) { routePad(m[1], m[2] === '1'); }
+  } else if (cmd.startsWith('pads ')) {
+    const n = parseInt(cmd.slice(5), 10);
+    if (n >= 0 && n < 100 && n !== padCount) { padCount = n; padLinkInfo(); }
+  }
 }
 
 function startLink() {
@@ -396,6 +488,9 @@ function startLink() {
     linkClients.add(c);
     c.setEncoding('utf8');
     c.write((menuOpen ? 'menu-open' : 'menu-closed') + '\n');
+    c.write((uiOn ? 'ui-on' : 'ui-off') + '\n');
+    console.log('K.OS link: kos-input connected');
+    padLinkInfo();
     let buf = '';
     c.on('data', (d) => {
       buf += d;
@@ -406,8 +501,18 @@ function startLink() {
         buf = buf.slice(i + 1);
       }
     });
-    c.on('close', () => linkClients.delete(c));
-    c.on('error', () => linkClients.delete(c));
+    const gone = () => {
+      if (!linkClients.delete(c)) { return; }
+      if (linkClients.size === 0) {
+        // kos-input stopped: K.OS Home falls back to reading the controller itself
+        console.log('K.OS link: kos-input gone');
+        padCount = 0;
+        padReset();
+        padLinkInfo();
+      }
+    };
+    c.on('close', gone);
+    c.on('error', gone);
   });
   server.on('error', (err) => console.error('K.OS link:', err.message));
   server.listen(SOCKET, () => { try { fs.chmodSync(SOCKET, 0o600); } catch (e) { /* fine */ } });
@@ -426,5 +531,8 @@ app.whenReady().then(() => {
   // Load the Quick Menu in the background, so the Xbox button opens it at once
   setTimeout(() => { if (!menuWin && homeLoaded) { createMenuWindow(); } }, 4000);
   setInterval(() => { if (!menuWin && homeLoaded) { createMenuWindow(); } }, 10000);
+  // Safety net: check once a second who is in front, in case a focus change
+  // was missed (the controller must never stay stuck on K.OS behind a game)
+  setInterval(updateUi, 1000);
 });
 app.on('window-all-closed', () => app.quit());

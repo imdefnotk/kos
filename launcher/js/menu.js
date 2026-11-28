@@ -3,9 +3,10 @@
   A row of cards above a bar of icons. The bar picks what the cards show:
     K.OS Home, the game or app in front, downloads, sound, microphone,
     controller, internet, screenshot, power.
-  Controls (the controller layer turns the controller into these keys while the
-  menu is open): arrows move, Enter selects, Escape closes, Q / E (LB / RB) jump
-  between bar icons. Xbox button: close (tap) or K.OS Home (hold).
+  Controls: the controller layer (kos-input) sends every controller press here
+  through the K.OS Home shell while the menu is open: D-pad or left stick move,
+  A selects, B closes, LB / RB jump between bar icons. The keyboard works too:
+  arrows, Enter, Escape, Q / E. Xbox button: close (tap) or K.OS Home (hold).
   Talks to the K.OS Home helper (/api/quick and friends) and to the K.OS Home
   shell (window.kos.menu) to close itself, go home or press keys in the game.
 */
@@ -380,23 +381,60 @@
     render();
   }
 
+  function back() {
+    if (st.adjusting) { st.adjusting = false; render(); refreshSoon(); }
+    else if (st.confirm) { st.confirm = null; render(); }
+    else { close(); }
+  }
+
+  function act(what) {
+    if (what === 'left' || what === 'right' || what === 'up' || what === 'down') { move(what); }
+    else if (what === 'select') { activate(); }
+    else if (what === 'back') { back(); }
+    else if (what === 'prev') { setPanel(st.bar - 1); st.row = 'bar'; render(); }
+    else if (what === 'next') { setPanel(st.bar + 1); st.row = 'bar'; render(); }
+    else { return false; }
+    return true;
+  }
+
   document.addEventListener('keydown', function (e) {
-    var k = e.key;
-    if (k === 'ArrowLeft') { move('left'); }
-    else if (k === 'ArrowRight') { move('right'); }
-    else if (k === 'ArrowUp') { move('up'); }
-    else if (k === 'ArrowDown') { move('down'); }
-    else if (k === 'Enter' || k === ' ') { activate(); }
-    else if (k === 'Escape' || k === 'Backspace') {
-      if (st.adjusting) { st.adjusting = false; render(); refreshSoon(); }
-      else if (st.confirm) { st.confirm = null; render(); }
-      else { close(); }
-    }
-    else if (k === 'q' || k === 'Q') { setPanel(st.bar - 1); st.row = 'bar'; render(); }
-    else if (k === 'e' || k === 'E') { setPanel(st.bar + 1); st.row = 'bar'; render(); }
-    else { return; }
-    e.preventDefault();
+    var map = {
+      ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
+      Enter: 'select', ' ': 'select', Escape: 'back', Backspace: 'back',
+      q: 'prev', Q: 'prev', e: 'next', E: 'next'
+    };
+    if (act(map[e.key])) { e.preventDefault(); }
   });
+
+  /* Controller: kos-input sends every press through the K.OS Home shell while
+     the menu is open (the game gets nothing). Directions repeat while held. */
+  var PAD = { A: 'select', MENU: 'select', B: 'back', VIEW: 'back', LB: 'prev', RB: 'next',
+              UP: 'up', DOWN: 'down', LEFT: 'left', RIGHT: 'right' };
+  var padDown = {};
+  var padRepeat = { dir: null, timer: null };
+  function stopRepeat() { clearTimeout(padRepeat.timer); padRepeat.timer = null; padRepeat.dir = null; }
+  function repeat(dir, wait) {
+    padRepeat.timer = setTimeout(function () {
+      if (padRepeat.dir !== dir || !padDown[dir]) { return; }
+      act(dir);
+      repeat(dir, 110);
+    }, wait);
+  }
+  if (shell && shell.onPad) {
+    shell.onPad(function (name, down) {
+      if (name === null) { padDown = {}; stopRepeat(); return; }
+      var what = PAD[name];
+      if (!what || padDown[what] === down) { return; }
+      padDown[what] = down;
+      if (!st.open) { return; }
+      if (what === 'left' || what === 'right' || what === 'up' || what === 'down') {
+        if (down) { stopRepeat(); padRepeat.dir = what; act(what); repeat(what, 380); }
+        else if (padRepeat.dir === what) { stopRepeat(); }
+      } else if (down) {
+        act(what);
+      }
+    });
+  }
 
   // Mouse, handy while building
   document.addEventListener('click', function (e) {

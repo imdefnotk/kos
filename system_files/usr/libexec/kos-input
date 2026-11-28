@@ -8,8 +8,10 @@ K.OS owns the controller, like a console does:
       tap  = the K.OS Quick Menu over the game or app (press again to close it)
       hold = K.OS Home (the game keeps running behind it)
     Steam never sees it, so it cannot open its own overlay or Big Picture with it.
-    While the Quick Menu is open, the controller drives only the menu; the game
-    gets nothing (no accidental jumps or shots).
+  - While K.OS Home or the Quick Menu is in front, K.OS drives them itself: every
+    button and stick move goes straight to K.OS Home over the K.OS link (see
+    HomeLink), and games and Steam get nothing (no accidental jumps or shots).
+    K.OS Home never reads the controller on its own, so it can never "lose" it.
   - Xbox button + View = Escape, in every game (games like Undertale need
     Escape to quit). Hold the Xbox button, press View.
   - Xbox button + Menu = Steam's own Xbox button (Steam's menu in Big Picture:
@@ -193,15 +195,25 @@ def kos_action(name):
 
 class HomeLink:
     """Line-based link to the K.OS Home shell ($XDG_RUNTIME_DIR/kos-home.sock of
-    the user at the screen). Sends menu / home, receives menu-open / menu-closed
-    and key requests. Without the shell (developer desktop), the Xbox button
-    falls back to the K.OS Console window actions."""
+    the user at the screen).
+      sends:    menu / home (Xbox button), pad <BUTTON> <1|0> (K.OS in front),
+                pads <count> (how many controllers are connected)
+      receives: ui-on / ui-off (K.OS Home or the Quick Menu is in front or not),
+                menu-open / menu-closed, key <KEY_A+KEY_B>
+    Without the shell (developer desktop), the Xbox button falls back to the
+    K.OS Console window actions and the controller always goes to games."""
 
     def __init__(self):
         self.sock = None
         self.path = None
         self.buf = b""
         self.menu_open = False
+        self.ui = False
+        self.sent_pads = None
+
+    def ui_mode(self):
+        """True while K.OS Home or the Quick Menu is in front."""
+        return bool(self.sock) and (self.ui or self.menu_open)
 
     def connect(self):
         import socket
@@ -232,6 +244,8 @@ class HomeLink:
         self.path = None
         self.buf = b""
         self.menu_open = False
+        self.ui = False
+        self.sent_pads = None
 
     def send(self, line):
         if not self.sock:
@@ -360,8 +374,8 @@ class Pad:
         self.chord_esc = False
         self.chord_steam = False
         self.link = None
-        self.menu = False
-        self.menu_keys = {}      # nav key code -> pressed
+        self.menu = False        # True while K.OS Home or the Quick Menu is in front
+        self.ui_src = {}         # button name -> what holds it down (button, hat, stick, trigger)
         # Triggers and right stick differ between drivers
         if e.ABS_GAS in self.absinfo and e.ABS_BRAKE in self.absinfo:
             self.trig = {"LT": e.ABS_BRAKE, "RT": e.ABS_GAS}
@@ -539,49 +553,65 @@ class Pad:
                 self.clone.write(e.EV_KEY, e.BTN_MODE, 0)
             except OSError:
                 pass
-        for code, down in list(self.menu_keys.items()):
-            if down:
-                self.keys.press(code, 0)
-        self.menu_keys = {}
         try:
             self.clone.syn()
         except OSError:
             pass
 
-    # -- Quick Menu: the controller drives only the menu (as keys), the game gets nothing
-    MENU_KEYS = {"A": e.KEY_ENTER, "B": e.KEY_ESC, "MENU": e.KEY_ENTER, "VIEW": e.KEY_ESC,
-                 "X": e.KEY_X, "Y": e.KEY_Y, "LB": e.KEY_Q, "RB": e.KEY_E,
-                 "UP": e.KEY_UP, "DOWN": e.KEY_DOWN, "LEFT": e.KEY_LEFT, "RIGHT": e.KEY_RIGHT}
-
-    def menu_key(self, code, down):
-        if self.menu_keys.get(code, False) == down:
+    # -- K.OS in front (K.OS Home or the Quick Menu): every press goes to K.OS Home
+    #    over the link, the game and Steam get nothing
+    def ui_press(self, name, source, on):
+        """One source (button, D-pad hat, stick, trigger) presses or lets go of a
+        button. K.OS Home hears "down" when the first source presses it and "up"
+        when the last one lets go, so the D-pad and the stick never fight."""
+        if not name:
             return
-        self.menu_keys[code] = down
-        self.keys.press(code, 1 if down else 0)
+        held = self.ui_src.setdefault(name, set())
+        was = bool(held)
+        if on:
+            held.add(source)
+        else:
+            held.discard(source)
+        if bool(held) != was and self.link:
+            self.link.send("pad %s %d" % (name, 1 if held else 0))
 
-    def menu_button(self, name, value):
-        if name in self.MENU_KEYS and value in (0, 1):
-            self.menu_key(self.MENU_KEYS[name], value == 1)
+    def ui_release_all(self):
+        for name, held in list(self.ui_src.items()):
+            if held and self.link:
+                self.link.send("pad %s 0" % name)
+        self.ui_src = {}
 
-    def menu_axis(self, code, value):
+    def ui_button(self, code, value):
+        if value not in (0, 1):
+            return  # 2 = key repeat from the driver; K.OS Home repeats by itself
+        self.ui_press(self.name_of.get(code), "btn", value == 1)
+
+    def ui_axis(self, code, value):
         if code in (e.ABS_HAT0X, e.ABS_HAT0Y):
-            neg, pos = (e.KEY_LEFT, e.KEY_RIGHT) if code == e.ABS_HAT0X else (e.KEY_UP, e.KEY_DOWN)
-            self.menu_key(neg, value < 0)
-            self.menu_key(pos, value > 0)
+            neg, pos = ("LEFT", "RIGHT") if code == e.ABS_HAT0X else ("UP", "DOWN")
+            self.ui_press(neg, "hat", value < 0)
+            self.ui_press(pos, "hat", value > 0)
         elif code in self.lstick:
             self.stick[code] = self.norm(code, value)
             x = self.stick.get(self.lstick[0], 0.0)
             y = self.stick.get(self.lstick[1], 0.0)
-            for key, v in ((e.KEY_LEFT, -x), (e.KEY_RIGHT, x), (e.KEY_UP, -y), (e.KEY_DOWN, y)):
-                on = self.menu_keys.get(key, False)
+            for name, v in (("LEFT", -x), ("RIGHT", x), ("UP", -y), ("DOWN", y)):
+                on = "stick" in self.ui_src.get(name, ())
                 if not on and v > STICK_KEY_ON:
-                    self.menu_key(key, True)
+                    self.ui_press(name, "stick", True)
                 elif on and v < STICK_KEY_OFF:
-                    self.menu_key(key, False)
+                    self.ui_press(name, "stick", False)
         elif code in self.trig_name:
-            pass
+            name = self.trig_name[code]
+            v = self.norm(code, value)
+            on = "trig" in self.ui_src.get(name, ())
+            if not on and v > 0.55:
+                self.ui_press(name, "trig", True)
+            elif on and v < 0.4:
+                self.ui_press(name, "trig", False)
 
     def set_menu(self, on):
+        """on = K.OS Home or the Quick Menu is in front."""
         if on == self.menu:
             return
         self.menu = on
@@ -598,10 +628,8 @@ class Pad:
             self.hat = {e.ABS_HAT0X: 0, e.ABS_HAT0Y: 0}
             self.clone.syn()
         else:
-            for code, down in list(self.menu_keys.items()):
-                if down:
-                    self.keys.press(code, 0)
-            self.menu_keys = {}
+            # Let go of everything in K.OS Home; the game starts from rest
+            self.ui_release_all()
             self.stick = {}
 
     def set_layout(self, layout):
@@ -628,7 +656,7 @@ class Pad:
                     self.guide_down = False
                 return
             if self.menu:
-                self.menu_button(self.name_of.get(ev.code), ev.value)
+                self.ui_button(ev.code, ev.value)
                 return
             name = self.name_of.get(ev.code)
             # Xbox button + Menu = Steam's own Xbox button (Steam's menu in Big
@@ -666,7 +694,7 @@ class Pad:
         elif ev.type == e.EV_ABS:
             code = ev.code
             if self.menu:
-                self.menu_axis(code, ev.value)
+                self.ui_axis(code, ev.value)
                 return
             if code in (e.ABS_HAT0X, e.ABS_HAT0Y):
                 old = self.hat[code]
@@ -724,19 +752,6 @@ class Pad:
                       version=info.version, bustype=info.bustype,
                       phys="kos-input/" + (self.dev.phys or os.path.basename(self.dev.path)))
 
-    def renew_clone(self):
-        """Replaces the K.OS copy of the controller with a fresh one. While a game
-        starts, K.OS Home (Chromium) can lose track of the copy and never pick it
-        up again; a fresh copy shows up as a newly connected controller."""
-        self.release_all()
-        old = self.clone
-        self.clone = self.make_clone()
-        self.ff_map = {}
-        try:
-            old.close()
-        except OSError:
-            pass
-
     def handle_clone(self):
         for ev in self.clone.read():
             try:
@@ -772,6 +787,7 @@ class Pad:
 
     def close(self):
         self.release_all()
+        self.ui_release_all()
         try:
             self.dev.ungrab()
         except OSError:
@@ -885,14 +901,8 @@ class Layer:
 
     def refresh_settings(self):
         enabled, layout, source, appid = read_settings()
-        if self.appid and not appid:
-            # A game just ended: give K.OS Home a fresh controller copy
-            for path, p in list(self.pads.items()):
-                try:
-                    p.renew_clone()
-                    log.info("game ended: fresh controller copy for %s", path)
-                except Exception as err:  # noqa: BLE001
-                    log.warning("could not renew controller copy %s: %s", path, err)
+        # (No more "fresh controller copy" when a game ends: K.OS Home no longer
+        # reads the controller copy, it gets every press over the K.OS link.)
         self.appid = appid
         if enabled != self.enabled:
             log.info("K.OS controller layer %s", "on" if enabled else "off")
@@ -934,7 +944,7 @@ class Layer:
                 pad = Pad(dev, self.keys)
                 pad.link = self.link
                 pad.set_layout(self.layout)
-                pad.set_menu(self.link.menu_open)
+                pad.set_menu(self.link.ui_mode())
                 pad.nodes = device_nodes(path)
                 self.hider.hide(pad.nodes)
                 self.pads[path] = pad
@@ -970,6 +980,7 @@ class Layer:
             os.chmod(RUN_DIR, 0o755)
             st = {"running": True, "enabled": self.enabled, "source": self.source, "time": time.time(),
                   "linked": bool(self.link.sock), "menu": self.link.menu_open,
+                  "kos_in_front": self.link.ui_mode(),
                   "pads": [{"name": p.dev.name, "vendor": "%04x" % p.dev.info.vendor,
                             "product": "%04x" % p.dev.info.product} for p in self.pads.values()]}
             tmp = STATUS + ".tmp"
@@ -989,6 +1000,7 @@ class Layer:
                 self.scan()
                 if self.enabled:
                     self.link.connect()
+                self.send_pad_count()
                 self.write_status()
                 last_scan = now
             fds = {}
@@ -1023,27 +1035,51 @@ class Layer:
                     log.exception("error with %s: %s", path, err)
                     self.drop(path, "error")
                     self.broken.add(path)
+            # Safety net: if the link to K.OS Home broke in the middle of anything,
+            # the controller goes straight back to the game (never left dead)
+            ui = self.link.ui_mode()
+            for pad in self.pads.values():
+                if pad.menu != ui:
+                    log.info("controller now drives %s", "K.OS" if ui else "the game or app in front (K.OS link lost)")
+                    pad.set_menu(ui)
             for path, pad in list(self.pads.items()):
                 try:
                     pad.tick(now)
                 except OSError:
                     self.drop(path, "controller gone")
 
+    def send_pad_count(self):
+        """Tells K.OS Home how many controllers are connected (for its controller
+        icon and the "Kumanda bağlandı" message), whenever the number changes."""
+        if self.link.sock and self.link.sent_pads != len(self.pads):
+            if self.link.send("pads %d" % len(self.pads)):
+                self.link.sent_pads = len(self.pads)
+
     def link_lines(self, lines):
-        was = self.link.menu_open
+        was_menu = self.link.menu_open
+        was_ui = self.link.ui_mode()
         for line in lines:
             if line == "menu-open":
                 self.link.menu_open = True
             elif line == "menu-closed":
                 self.link.menu_open = False
+            elif line == "ui-on":
+                self.link.ui = True
+            elif line == "ui-off":
+                self.link.ui = False
             elif line.startswith("key ") and self.keys:
                 self.keys.combo(line[4:].split("+")[:4])
         if not self.link.sock:
             self.link.menu_open = False
-        if self.link.menu_open != was:
+            self.link.ui = False
+        if self.link.menu_open != was_menu:
             log.info("Quick Menu %s", "open" if self.link.menu_open else "closed")
+        ui = self.link.ui_mode()
+        if ui != was_ui:
+            log.info("controller now drives %s", "K.OS (Home or Quick Menu in front)" if ui else "the game or app in front")
         for p in self.pads.values():
-            p.set_menu(self.link.menu_open)
+            p.set_menu(ui)
+        self.send_pad_count()
 
     def shutdown(self):
         self.drop_all()

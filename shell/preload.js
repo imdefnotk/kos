@@ -2,6 +2,11 @@
 //   introDone()           the startup video is finished (intro screen)
 //   menu(action, arg)     Quick Menu: close, resume, home, keys (for example 'KEY_LEFTSHIFT+KEY_TAB')
 //   onMenu(callback)      Quick Menu: called with 'show' or 'hide'
+//   onPad(callback)       controller from kos-input: called with (button, down),
+//                         button is A B X Y LB RB LT RT VIEW MENU LS RS UP DOWN LEFT RIGHT,
+//                         or with (null, false) when every button must count as up
+//   onPadLink(callback)   called with (linked, controllers): linked = kos-input
+//                         sends the controller, so the page must not read it itself
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
 
@@ -11,5 +16,13 @@ contextBridge.exposeInMainWorld('kos', {
   onMenu: (cb) => {
     ipcRenderer.on('kos-menu-show', () => cb('show'));
     ipcRenderer.on('kos-menu-hide', () => cb('hide'));
+  },
+  onPad: (cb) => {
+    ipcRenderer.on('kos-pad', (e, name, down) => cb(String(name), !!down));
+    ipcRenderer.on('kos-pad-reset', () => cb(null, false));
+  },
+  onPadLink: (cb) => {
+    ipcRenderer.on('kos-pad-link', (e, linked, pads) => cb(!!linked, Number(pads) || 0));
+    ipcRenderer.send('kos-pad-hello');
   },
 });

@@ -1454,6 +1454,7 @@
   var lastPadUse = -1e9;
   function padBusy() {
     if (performance.now() - lastPadUse < 400) { return true; }
+    if (link.on) { return false; }
     var pads = readPads();
     for (var i = 0; i < pads.length; i++) {
       var p = pads[i];
@@ -1515,6 +1516,13 @@
   }
 
   function poll(t) {
+    if (link.on) {
+      // kos-input sends the controller (see "Controller from K.OS" below):
+      // the Gamepad API is not used at all, only shown in the F2 test screen
+      if (diag.on) { drawDiag(readPads(), link.now()); }
+      requestAnimationFrame(poll);
+      return;
+    }
     try {
       var pads = readPads();
       if ((pads.length > 0) !== state.padConnected) { updatePad(pads.length > 0); }
@@ -1547,6 +1555,92 @@
     requestAnimationFrame(poll);
   }
 
+  /* ---------- Controller from K.OS ----------
+     On K.OS, the controller layer (kos-input) owns the controller. While K.OS
+     Home is in front it sends every press here through the K.OS Home shell, so
+     K.OS Home never reads the controller itself and cannot lose it around game
+     launches. Without kos-input (a PC browser while building, or the layer
+     turned off) the Gamepad API reading above is used instead. */
+
+  var LINK_KEYS = { A: 'a', B: 'b', Y: 'y', LB: 'lb', RB: 'rb', MENU: 'menu', UP: 'up', DOWN: 'down', LEFT: 'left', RIGHT: 'right' };
+  var link = {
+    on: false,
+    down: {},
+    dir: null,
+    timer: null,
+    now: function () {
+      var s = {};
+      KEYS.forEach(function (k) { s[k] = !!link.down[k]; });
+      return s;
+    }
+  };
+
+  function linkStopRepeat() {
+    clearTimeout(link.timer);
+    link.timer = null;
+    link.dir = null;
+  }
+
+  function linkRepeat(dir, wait) {
+    link.timer = setTimeout(function () {
+      if (link.dir !== dir || !link.down[dir]) { return; }
+      press(dir, 'link');
+      linkRepeat(dir, 110);
+    }, wait);
+  }
+
+  function linkPad(name, down) {
+    if (name === null) {  // every button up
+      link.down = {};
+      linkStopRepeat();
+      return;
+    }
+    var k = LINK_KEYS[name];
+    if (!k) { return; }
+    if (link.down[k] === down) { return; }
+    link.down[k] = down;
+    lastPadUse = performance.now();
+    if (down) { document.dispatchEvent(new Event('kos-padpress')); }
+    if (k === 'up' || k === 'down' || k === 'left' || k === 'right') {
+      if (down) {
+        // Same feel as before: one step, then repeat while held
+        linkStopRepeat();
+        link.dir = k;
+        press(k, 'link');
+        linkRepeat(k, 380);
+      } else if (link.dir === k) {
+        linkStopRepeat();
+      }
+    } else if (down) {
+      press(k, 'link');
+    }
+  }
+
+  var shellPad = window.kos && window.kos.onPad && window.kos.onPadLink ? window.kos : null;
+  if (shellPad) {
+    shellPad.onPad(linkPad);
+    shellPad.onPadLink(function (linked, pads) {
+      if (linked !== link.on) {
+        trace('controller link ' + (linked ? 'on: kos-input sends the controller' : 'off: reading the controller directly'));
+        link.on = linked;
+        link.down = {};
+        linkStopRepeat();
+        prev = {};
+        rest = {};
+      }
+      if (linked) {
+        updatePad(pads > 0);
+        if (padShown === null) { padShown = pads > 0; }
+        else if ((pads > 0) !== padShown) {
+          padShown = pads > 0;
+          toast(padShown ? 'Kumanda bağlandı.' : 'Kumanda bağlantısı kesildi.');
+        }
+      } else {
+        updatePad(readPads().length > 0);
+      }
+    });
+  }
+
   /* ---------- Diagnostics (F2) ----------
      Shows exactly what Chrome receives from each controller. */
 
@@ -1561,6 +1655,7 @@
     lines.push('K.OS KUMANDA TESTI (F2 ile kapat)');
     lines.push('Pencere odakta: ' + (document.hasFocus() ? 'evet' : 'HAYIR, pencereye bir kez tiklayin'));
     lines.push('Guvenli sayfa: ' + (window.isSecureContext ? 'evet' : 'hayir') + '   Gamepad destegi: ' + (navigator.getGamepads ? 'var' : 'YOK'));
+    lines.push('K.OS kumanda bağlantısı (kos-input): ' + (link.on ? 'VAR, kumandayı K.OS gönderiyor' : 'yok, kumanda doğrudan okunuyor'));
     lines.push('Son olay: ' + diag.lastEvent + (diag.error ? '   HATA: ' + diag.error : ''));
     lines.push('Bulunan kumanda: ' + pads.length);
     pads.forEach(function (p) {
@@ -1605,6 +1700,7 @@
   }
   window.addEventListener('gamepadconnected', function (e) {
     diag.lastEvent = 'bağlandı: ' + (e.gamepad && e.gamepad.id);
+    if (link.on) { return; }  // kos-input reports the controllers instead
     trace('controller connected (' + readPads().length + ' seen)');
     updatePad(true);
     if (padShown === null) { padShown = false; }
@@ -1612,6 +1708,7 @@
   });
   window.addEventListener('gamepaddisconnected', function (e) {
     diag.lastEvent = 'ayrıldı: ' + (e.gamepad && e.gamepad.id);
+    if (link.on) { return; }  // kos-input reports the controllers instead
     trace('controller disconnected (' + readPads().length + ' seen)');
     delete rest[e.gamepad && e.gamepad.index];
     updatePad(readPads().length > 0);
@@ -1702,6 +1799,7 @@
     document.documentElement.classList.toggle('kos-nocursor', on);
   }
   document.addEventListener('keydown', function () { setHidden(true); }, true);
+  document.addEventListener('kos-padpress', function () { setHidden(true); });
   document.addEventListener('mousemove', function (e) {
     if (Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0) > 2) { setHidden(false); }
   }, true);
