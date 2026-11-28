@@ -41,7 +41,10 @@ section() { printf '\n===== %s =====\n' "$1"; }
     echo "focus helper, last saved state:"
     head -c 3000 "${HOME}/.local/state/kos/gamescope-focus-state.json" 2>/dev/null || echo "(none)"
     echo
-    grep -a "kos-focus:\|gamescope" "${HOME}/.local/state/kos/session.log" 2>/dev/null | grep -av "^\[gamescope\] \[Info\]" | tail -n 80
+    grep -a "kos-focus:\|gamescope\|K.OS link" "${HOME}/.local/state/kos/session.log" 2>/dev/null | grep -av "^\[gamescope\] \[Info\]" | tail -n 80
+
+    section "Web apps (Chrome) log, last 30 lines"
+    tail -n 30 "${HOME}/.local/state/kos/kos-webapp.log" 2>/dev/null || echo "(none)"
 
     section "K.OS session log (last 150 lines)"
     tail -n 150 "${HOME}/.local/state/kos/session.log" 2>/dev/null

@@ -41,7 +41,22 @@ timeout 20 /usr/libexec/kos-single-display >/dev/null 2>&1 || true
 if ! pgrep -x steam >/dev/null 2>&1; then
     step "starting Steam"
     timeout 30 /usr/libexec/kos-steam-shortcuts >/dev/null 2>&1 || true
-    nohup /usr/bin/steam -silent >/dev/null 2>&1 &
+    if [ "${KOS_GAMESCOPE:-}" = "1" ]; then
+        # gamescope test session: in the 29 Nov test Steam saw gamescope's
+        # console settings and switched itself to Big Picture. Start it
+        # without them, as on a normal desktop (hidden, -silent).
+        nohup env XDG_CURRENT_DESKTOP=KDE XDG_SESSION_DESKTOP=KDE \
+            -u STEAM_GAMESCOPE_NIS_SUPPORTED -u STEAM_GAMESCOPE_TEARING_SUPPORTED \
+            -u STEAM_GAMESCOPE_HAS_TEARING_SUPPORT -u STEAM_GAMESCOPE_VRR_SUPPORTED \
+            -u STEAM_GAMESCOPE_HDR_SUPPORTED -u STEAM_GAMESCOPE_DYNAMIC_FPSLIMITER \
+            -u STEAM_GAMESCOPE_FANCY_SCALING_SUPPORT -u STEAM_MULTIPLE_XWAYLANDS \
+            -u STEAM_USE_MANGOAPP -u STEAM_MANGOAPP_PRESETS_SUPPORTED \
+            -u STEAM_MANGOAPP_HORIZONTAL_SUPPORTED -u STEAM_DISABLE_MANGOAPP_ATOM_WORKAROUND \
+            -u SRT_URLOPEN_PREFER_STEAM \
+            /usr/bin/steam -silent >/dev/null 2>&1 &
+    else
+        nohup /usr/bin/steam -silent >/dev/null 2>&1 &
+    fi
 fi
 step "opening K.OS Home"
 

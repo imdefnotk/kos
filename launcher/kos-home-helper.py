@@ -1229,8 +1229,20 @@ def open_app(app_id):
     if not exe or not os.path.exists(exe):
         return True, "missing"
     if app_id in WEBAPP_NAMES:
-        proc = subprocess.Popen([exe] + cmd[1:], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                stderr=subprocess.DEVNULL, start_new_session=True)
+        # Chrome's messages go to ~/.local/state/kos/kos-webapp.log (kos-diag shows them)
+        try:
+            state = os.path.join(os.path.expanduser("~"), ".local", "state", "kos")
+            os.makedirs(state, exist_ok=True)
+            path = os.path.join(state, "kos-webapp.log")
+            if os.path.exists(path) and os.path.getsize(path) > 500000:
+                os.replace(path, path + ".old")
+            err = open(path, "ab")
+        except OSError:
+            err = subprocess.DEVNULL
+        proc = subprocess.Popen([exe] + cmd[1:], stdin=subprocess.DEVNULL, stdout=err,
+                                stderr=err, start_new_session=True)
+        if err is not subprocess.DEVNULL:
+            err.close()
         with WEBAPPS_LOCK:
             WEBAPPS[app_id] = proc
     else:

@@ -531,8 +531,12 @@ function showMenu() {
   menuShownAt = Date.now();
   menuWin.webContents.send('kos-menu-show');
   if (GAMESCOPE) {
-    // Shown as a gamescope overlay at exactly the screen's size, never focused
+    // Shown as a gamescope overlay at exactly the screen's size, never focused.
+    // The focus helper makes it visible (gamescope keeps drawing an overlay
+    // even when hidden, so closed it is made fully see-through instead).
     menuWin.showInactive();
+    const visible = () => {};
+    focusAction('menu-show', visible, visible);
   } else {
     menuWin.show();
     if (!menuWin.isFullScreen()) { menuWin.setFullScreen(true); }
@@ -564,6 +568,10 @@ function hideMenu(giveBack) {
     // Opened again in the meantime: keep it
     if (token !== hideToken || menuOpen) { return; }
     if (alive(menuWin)) {
+      if (GAMESCOPE) {
+        const gone = () => {};
+        focusAction('menu-hide', gone, gone);
+      }
       menuWin.webContents.send('kos-menu-hide');
       menuWin.hide();
     }

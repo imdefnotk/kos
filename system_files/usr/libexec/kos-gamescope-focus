@@ -19,6 +19,7 @@ Usage:
   kos-gamescope-focus resume        back to the game or app (exit 1 if none)
   kos-gamescope-focus toggle        K.OS Home <-> game
   kos-gamescope-focus state         print what the helper sees (for kos-diag)
+  kos-gamescope-focus menu-show     make the Quick Menu visible (menu-hide: invisible)
 
 Commands go over the socket $XDG_RUNTIME_DIR/kos-focus.sock. That socket only
 exists while the gamescope test session runs, so other K.OS programs use it
@@ -42,8 +43,11 @@ LOG = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.lo
 HOME_TITLE = "K.OS Home"
 MENU_TITLE = "K.OS Hızlı Menü"
 STEAM_LAUNCHER_ID = 769
-# Steam windows that may come to the front (everything else of Steam stays hidden)
-STEAM_ALLOWED = re.compile(r"big picture|sign in|giri|guard|login|update|güncelle", re.I)
+# Steam windows that may come to the front (everything else of Steam stays
+# hidden, Big Picture included: K.OS Home is the interface, never Steam's)
+STEAM_ALLOWED = re.compile(r"sign in|giri|guard|login|update|güncelle", re.I)
+STEAM_NEVER = re.compile(r"big picture", re.I)
+OPAQUE = 0xFFFFFFFF
 TICK = 0.15
 # What the helper last saw, kept after the test session for kos-diag
 STATE_FILE = os.path.join(os.path.dirname(LOG), "gamescope-focus-state.json")
@@ -218,6 +222,7 @@ class Focus:
         self.apps = []          # game and app windows, oldest first
         self.kind = {}          # window -> counts as a game or app (True / False)
         self.last_check = 0.0
+        self.overwritten = 0
         self.home = None
         self.menu = None
         self.marked = set()
@@ -237,6 +242,9 @@ class Focus:
                 continue
             t = self.scr.title(w)
             if t == MENU_TITLE:
+                # Invisible until K.OS opens it (gamescope keeps drawing an
+                # overlay even when it is hidden, unless it is see-through)
+                self.scr.set_number(w, "_NET_WM_WINDOW_OPACITY", 0)
                 self.scr.set_number(w, "GAMESCOPE_EXTERNAL_OVERLAY", 1)
                 self.marked.add(w)
                 self.menu = w
@@ -258,6 +266,8 @@ class Focus:
         if ww < 200 or hh < 100:
             return False
         if cls == "steam" or cls == "steamwebhelper":
+            if STEAM_NEVER.search(title):
+                return False
             # Steam's main window stays hidden (Steam runs in the background).
             # Sign-in, Steam Guard, update and Big Picture windows may show.
             if not STEAM_ALLOWED.search(title) and ww >= 900 and hh >= 500:
@@ -321,6 +331,14 @@ class Focus:
     def apply(self):
         want = self.apps[-1] if (self.mode == "app" and self.apps) else self.home
         if want == self.target:
+            # Steam writes this setting too (it set it to 0 in the 29 Nov test,
+            # then gamescope showed Big Picture): K.OS's choice always wins
+            if want and self.scr.numbers(self.scr.root, "GAMESCOPECTRL_BASELAYER_WINDOW") != [want]:
+                self.overwritten += 1
+                if self.overwritten in (1, 10, 100, 1000):
+                    log("something else changed gamescope's focus (%d times so far), K.OS set it back" % self.overwritten)
+                self.scr.set_number(self.scr.root, "GAMESCOPECTRL_BASELAYER_WINDOW", want)
+                self.scr.flush()
             return
         if want:
             self.scr.set_number(self.scr.root, "GAMESCOPECTRL_BASELAYER_WINDOW", want)
@@ -349,10 +367,19 @@ class Focus:
                 self.mode = "home"
             self.apply()
             return "ok"
+        if cmd in ("menu-show", "menu-hide"):
+            # The K.OS Home shell opens or closes the Quick Menu
+            self.scan_tree()
+            if not self.menu:
+                return "none"
+            self.scr.set_number(self.menu, "_NET_WM_WINDOW_OPACITY", OPAQUE if cmd == "menu-show" else 0)
+            self.scr.flush()
+            return "ok"
         if cmd == "state":
             root = self.scr.root
             return json.dumps({
                 "mode": self.mode,
+                "focus_overwritten_by_others": self.overwritten,
                 "home": "0x%x" % self.home if self.home else None,
                 "menu": "0x%x" % self.menu if self.menu else None,
                 "apps": [self.describe(w) for w in self.apps],
@@ -416,7 +443,7 @@ def daemon():
 
 
 def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in ("daemon", "home", "resume", "toggle", "state"):
+    if len(sys.argv) != 2 or sys.argv[1] not in ("daemon", "home", "resume", "toggle", "state", "menu-show", "menu-hide"):
         print(__doc__)
         return 2
     cmd = sys.argv[1]
