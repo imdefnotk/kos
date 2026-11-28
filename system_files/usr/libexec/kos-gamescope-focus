@@ -20,6 +20,7 @@ Usage:
   kos-gamescope-focus toggle        K.OS Home <-> game
   kos-gamescope-focus state         print what the helper sees (for kos-diag)
   kos-gamescope-focus menu-show     make the Quick Menu visible (menu-hide: invisible)
+  kos-gamescope-focus steam         the Steam tile was chosen: Big Picture may show
 
 Commands go over the socket $XDG_RUNTIME_DIR/kos-focus.sock. That socket only
 exists while the gamescope test session runs, so other K.OS programs use it
@@ -44,7 +45,8 @@ HOME_TITLE = "K.OS Home"
 MENU_TITLE = "K.OS Hızlı Menü"
 STEAM_LAUNCHER_ID = 769
 # Steam windows that may come to the front (everything else of Steam stays
-# hidden, Big Picture included: K.OS Home is the interface, never Steam's)
+# hidden). Big Picture only shows after the Steam tile in K.OS Home was chosen
+# (command "steam"): Steam also opens it by itself, and then it took the screen.
 STEAM_ALLOWED = re.compile(r"sign in|giri|guard|login|update|güncelle", re.I)
 STEAM_NEVER = re.compile(r"big picture", re.I)
 OPAQUE = 0xFFFFFFFF
@@ -223,6 +225,7 @@ class Focus:
         self.kind = {}          # window -> counts as a game or app (True / False)
         self.last_check = 0.0
         self.overwritten = 0
+        self.steam_wanted = False  # the Steam tile was chosen (until K.OS Home is asked for)
         self.home = None
         self.menu = None
         self.marked = set()
@@ -267,7 +270,7 @@ class Focus:
             return False
         if cls == "steam" or cls == "steamwebhelper":
             if STEAM_NEVER.search(title):
-                return False
+                return self.steam_wanted
             # Steam's main window stays hidden (Steam runs in the background).
             # Sign-in, Steam Guard, update and Big Picture windows may show.
             if not STEAM_ALLOWED.search(title) and ww >= 900 and hh >= 500:
@@ -350,8 +353,17 @@ class Focus:
         self.target = want
 
     def command(self, cmd):
+        if cmd == "steam":
+            # Steam tile: Big Picture may show (it comes to the front when it appears)
+            self.steam_wanted = True
+            self.last_check = 0.0
+            self.tick()
+            return "ok"
         if cmd == "home":
             self.mode = "home"
+            if self.steam_wanted:
+                self.steam_wanted = False
+                self.last_check = 0.0
             self.apply()
             return "ok"
         if cmd == "resume":
@@ -379,6 +391,7 @@ class Focus:
             root = self.scr.root
             return json.dumps({
                 "mode": self.mode,
+                "steam_tile_open": self.steam_wanted,
                 "focus_overwritten_by_others": self.overwritten,
                 "home": "0x%x" % self.home if self.home else None,
                 "menu": "0x%x" % self.menu if self.menu else None,
@@ -443,7 +456,7 @@ def daemon():
 
 
 def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in ("daemon", "home", "resume", "toggle", "state", "menu-show", "menu-hide"):
+    if len(sys.argv) != 2 or sys.argv[1] not in ("daemon", "home", "resume", "toggle", "state", "menu-show", "menu-hide", "steam"):
         print(__doc__)
         return 2
     cmd = sys.argv[1]

@@ -710,7 +710,8 @@ def close_steam_game(appid):
     return True
 
 
-FOCUS_COMMANDS = {"KOS Show Home": "home", "KOS Resume Game": "resume", "KOS Toggle Home": "toggle"}
+FOCUS_COMMANDS = {"KOS Show Home": "home", "KOS Resume Game": "resume", "KOS Toggle Home": "toggle",
+                  "steam": "steam"}
 
 
 def focus_action(name):
@@ -1228,6 +1229,9 @@ def open_app(app_id):
     exe = cmd[0] if os.path.isabs(cmd[0]) else shutil.which(cmd[0])
     if not exe or not os.path.exists(exe):
         return True, "missing"
+    if app_id == "steam":
+        # gamescope test session: Steam Big Picture may show now
+        focus_action("steam")
     if app_id in WEBAPP_NAMES:
         # Chrome's messages go to ~/.local/state/kos/kos-webapp.log (kos-diag shows them)
         try:
