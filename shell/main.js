@@ -290,12 +290,18 @@ ipcMain.on('kos-intro-done', (e) => {
 
 /* ---------- Quick Menu ---------- */
 
-function kwinAction(name) {
-  // K.OS window actions from the K.OS Console KWin script
+function kwinAction(name, done) {
+  // K.OS window actions from the K.OS Console KWin script. "done" (optional)
+  // runs once the window manager has carried out the action (or gave up).
+  const finish = () => { if (done) { const d = done; done = null; d(); } };
   const args = ['call', '--session', '--dest', 'org.kde.kglobalaccel', '--object-path', '/component/kwin',
     '--method', 'org.kde.kglobalaccel.Component.invokeShortcut', "'" + name + "'"];
   execFile('gdbus', args, { timeout: 5000 }, (err) => {
-    if (err) { execFile('gdbus', args.concat(["'default'"]), { timeout: 5000 }, () => {}); }
+    if (err) {
+      execFile('gdbus', args.concat(["'default'"]), { timeout: 5000 }, finish);
+    } else {
+      finish();
+    }
   });
 }
 
@@ -485,6 +491,7 @@ function showMenu() {
     menuWin.webContents.once('did-finish-load', () => showMenu());
     return;
   }
+  hideToken += 1; // a Quick Menu hide still waiting is cancelled
   menuOverHome = homeInFront();
   menuOpen = true;
   menuShownAt = Date.now();
@@ -500,17 +507,39 @@ function showMenu() {
 // giveBack: the Quick Menu closes to go back to what it covered (B, Xbox tap,
 // "Oyuna dön", screenshot, Steam overlay). If that was a game or app, ask for it
 // by name: left alone, the window manager put K.OS Home in front instead.
+// PS5 style: the game is brought to the front FIRST, while the Quick Menu still
+// covers the screen, and only then the Quick Menu goes away. So K.OS Home is
+// never seen in between.
+const MENU_HIDE_AFTER_MS = 60;  // wait after the game is back in front
+const MENU_HIDE_MAX_MS = 400;   // never keep the Quick Menu longer than this
+let hideToken = 0;
+
 function hideMenu(giveBack) {
   if (!menuOpen) { return; }
   menuOpen = false;
-  if (menuWin) {
-    menuWin.webContents.send('kos-menu-hide');
-    menuWin.hide();
-  }
+  hideToken += 1;
+  const token = hideToken;
   padReset();
   tellInput('menu-closed');
+  const hideNow = () => {
+    // Opened again in the meantime: keep it
+    if (token !== hideToken || menuOpen) { return; }
+    if (alive(menuWin)) {
+      menuWin.webContents.send('kos-menu-hide');
+      menuWin.hide();
+    }
+  };
   if (giveBack && !menuOverHome) {
-    setTimeout(() => kwinAction('KOS Resume Game'), 100);
+    let started = false;
+    const hideSoon = () => {
+      if (started) { return; }
+      started = true;
+      setTimeout(hideNow, MENU_HIDE_AFTER_MS);
+    };
+    kwinAction('KOS Resume Game', hideSoon);
+    setTimeout(hideSoon, MENU_HIDE_MAX_MS - MENU_HIDE_AFTER_MS);
+  } else {
+    hideNow();
   }
   updateUi();
 }

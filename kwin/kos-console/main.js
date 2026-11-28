@@ -252,10 +252,14 @@ function setupMenu(w) {
     workspace.activeWindow = w;
 }
 
+// Never brings K.OS Home forward: going to K.OS Home on purpose uses
+// "KOS Show Home", and when the Quick Menu closes over a game the K.OS Home
+// shell has already put the game in front (K.OS Home flashing behind the
+// Quick Menu was this line activating it).
 function leaveMenu() {
     var back = menuPrev;
     menuPrev = null;
-    if (back && !back.deleted && !back.minimized) {
+    if (back && !back.deleted && !back.minimized && !isHome(back)) {
         workspace.activeWindow = back;
     }
 }
