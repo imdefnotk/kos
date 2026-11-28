@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# kos-gamescope-test: turns the gamescope TEST session on for ONE start.
+#
+#   kos-gamescope-test on      next K.OS start uses gamescope (once), then restarts now
+#   kos-gamescope-test off     cancel before restarting
+#   kos-gamescope-test status  is it on?
+#
+# The test runs only once: the next start after the test (restart, or holding
+# the power button if the screen stays black) is normal K.OS again by itself.
+# Windows is never touched. Plan: claude/gamescope-test-plan.md (K.OS project).
+set -u
+
+MARK="${HOME}/.config/kos-gamescope-test"
+
+case "${1:-}" in
+    on)
+        if ! command -v gamescope >/dev/null 2>&1; then
+            echo "gamescope is not installed in this K.OS version, so the test cannot run."
+            exit 1
+        fi
+        mkdir -p "$(dirname "${MARK}")"
+        touch "${MARK}"
+        echo "gamescope test is ON for the next start only."
+        echo "Restarting in 5 seconds (press Ctrl+C to stay here)..."
+        sleep 5 || exit 0
+        systemctl reboot
+        ;;
+    off)
+        rm -f "${MARK}"
+        echo "gamescope test is OFF. The next start is normal K.OS."
+        ;;
+    status)
+        if [ -f "${MARK}" ]; then
+            echo "gamescope test: ON for the next start"
+        else
+            echo "gamescope test: off"
+        fi
+        ;;
+    *)
+        echo "Use: kos-gamescope-test on | off | status"
+        exit 2
+        ;;
+esac

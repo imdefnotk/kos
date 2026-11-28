@@ -710,10 +710,37 @@ def close_steam_game(appid):
     return True
 
 
+FOCUS_COMMANDS = {"KOS Show Home": "home", "KOS Resume Game": "resume", "KOS Toggle Home": "toggle"}
+
+
+def focus_action(name):
+    """gamescope test session only (/usr/libexec/kos-gamescope-focus): sends a
+    window action to the K.OS focus helper. Returns its answer ("ok" / "none"),
+    or None when the helper is not there (normal K.OS session)."""
+    cmd = FOCUS_COMMANDS.get(name)
+    path = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid(), "kos-focus.sock")
+    if not cmd or not os.path.exists(path):
+        return None
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as c:
+            c.settimeout(3)
+            c.connect(path)
+            c.sendall((cmd + "\n").encode())
+            return c.recv(64).decode("utf-8", "replace").strip()
+    except OSError:
+        return None
+
+
 def kwin_shortcut(name):
     """Runs one of the K.OS window actions in the K.OS Console KWin script
     (KOS Show Home, KOS Toggle Home, KOS Resume Game). K.OS only."""
-    if IS_WINDOWS or not shutil.which("gdbus"):
+    if IS_WINDOWS:
+        return False
+    # gamescope test session: the K.OS focus helper does the window actions
+    answer = focus_action(name)
+    if answer is not None:
+        return answer == "ok"
+    if not shutil.which("gdbus"):
         return False
     base = ["gdbus", "call", "--session", "--dest", "org.kde.kglobalaccel",
             "--object-path", "/component/kwin",

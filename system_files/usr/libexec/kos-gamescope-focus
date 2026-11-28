@@ -1,0 +1,435 @@
+#!/usr/bin/env python3
+"""K.OS focus helper for the gamescope test session.
+
+In the normal K.OS session, KWin (with the K.OS Console window rules) decides
+which window is in front. In the gamescope test session there is no KWin.
+gamescope shows ONE window at a time (the "base layer") plus overlays on top.
+This helper tells gamescope which window that is:
+  - K.OS Home when nothing is open, or when K.OS asks for K.OS Home
+  - otherwise the newest game or app (Steam games, Chrome web apps, Steam
+    sign-in windows)
+It also marks two windows for gamescope:
+  - "K.OS Home"       as a launcher window (STEAM_GAME = 769, like Steam's own)
+  - "K.OS Hizli Menu" as an overlay (GAMESCOPE_EXTERNAL_OVERLAY = 1): drawn over
+    the game without taking focus, so the game keeps its picture and sound.
+
+Usage:
+  kos-gamescope-focus daemon        run inside gamescope (kos-shell starts it)
+  kos-gamescope-focus home          show K.OS Home
+  kos-gamescope-focus resume        back to the game or app (exit 1 if none)
+  kos-gamescope-focus toggle        K.OS Home <-> game
+  kos-gamescope-focus state         print what the helper sees (for kos-diag)
+
+Commands go over the socket $XDG_RUNTIME_DIR/kos-focus.sock. That socket only
+exists while the gamescope test session runs, so other K.OS programs use it
+when it is there and the KWin window actions otherwise.
+Log: ~/.local/state/kos/session.log (lines start with "kos-focus:").
+"""
+import ctypes
+import ctypes.util
+import json
+import os
+import re
+import select
+import socket
+import sys
+import time
+
+RUN_DIR = os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid()
+SOCK = os.path.join(RUN_DIR, "kos-focus.sock")
+LOG = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "kos", "session.log")
+
+HOME_TITLE = "K.OS Home"
+MENU_TITLE = "K.OS Hızlı Menü"
+STEAM_LAUNCHER_ID = 769
+# Steam windows that may come to the front (everything else of Steam stays hidden)
+STEAM_ALLOWED = re.compile(r"big picture|sign in|giri|guard|login|update|güncelle", re.I)
+TICK = 0.15
+# What the helper last saw, kept after the test session for kos-diag
+STATE_FILE = os.path.join(os.path.dirname(LOG), "gamescope-focus-state.json")
+
+
+def log(msg):
+    try:
+        os.makedirs(os.path.dirname(LOG), exist_ok=True)
+        with open(LOG, "a", encoding="utf-8") as f:
+            f.write("%s kos-focus: %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), msg))
+    except OSError:
+        pass
+
+
+# ------------------------------------------------------------------ client side
+
+def send(cmd, timeout=3.0):
+    """Sends one command to the running helper. Returns its answer, or None."""
+    try:
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.settimeout(timeout)
+        s.connect(SOCK)
+        s.sendall((cmd + "\n").encode())
+        data = b""
+        while not data.endswith(b"\n"):
+            part = s.recv(65536)
+            if not part:
+                break
+            data += part
+        s.close()
+        return data.decode("utf-8", "replace").strip()
+    except OSError:
+        return None
+
+
+# ------------------------------------------------------------------ X11 (libX11 through ctypes)
+
+c_ulong = ctypes.c_ulong
+c_int = ctypes.c_int
+c_uint = ctypes.c_uint
+c_void_p = ctypes.c_void_p
+POINTER = ctypes.POINTER
+
+X = None
+ERROR_HANDLER = None
+
+
+def load_x11():
+    global X, ERROR_HANDLER
+    X = ctypes.cdll.LoadLibrary(ctypes.util.find_library("X11") or "libX11.so.6")
+    X.XOpenDisplay.restype = c_void_p
+    X.XOpenDisplay.argtypes = [ctypes.c_char_p]
+    X.XDefaultRootWindow.restype = c_ulong
+    X.XDefaultRootWindow.argtypes = [c_void_p]
+    X.XInternAtom.restype = c_ulong
+    X.XInternAtom.argtypes = [c_void_p, ctypes.c_char_p, c_int]
+    X.XGetWindowProperty.restype = c_int
+    X.XGetWindowProperty.argtypes = [c_void_p, c_ulong, c_ulong, ctypes.c_long, ctypes.c_long, c_int, c_ulong,
+                                     POINTER(c_ulong), POINTER(c_int), POINTER(c_ulong), POINTER(c_ulong),
+                                     POINTER(c_void_p)]
+    X.XChangeProperty.restype = c_int
+    X.XChangeProperty.argtypes = [c_void_p, c_ulong, c_ulong, c_ulong, c_int, c_int, c_void_p, c_int]
+    X.XDeleteProperty.restype = c_int
+    X.XDeleteProperty.argtypes = [c_void_p, c_ulong, c_ulong]
+    X.XQueryTree.restype = c_int
+    X.XQueryTree.argtypes = [c_void_p, c_ulong, POINTER(c_ulong), POINTER(c_ulong), POINTER(POINTER(c_ulong)),
+                             POINTER(c_uint)]
+    X.XGetGeometry.restype = c_int
+    X.XGetGeometry.argtypes = [c_void_p, c_ulong, POINTER(c_ulong), POINTER(c_int), POINTER(c_int),
+                               POINTER(c_uint), POINTER(c_uint), POINTER(c_uint), POINTER(c_uint)]
+    X.XFree.argtypes = [c_void_p]
+    X.XFlush.argtypes = [c_void_p]
+    X.XSync.argtypes = [c_void_p, c_int]
+
+    # Windows close all the time. Without this, the first "that window is gone"
+    # error from the X server would end the helper (libX11's default).
+    handler_type = ctypes.CFUNCTYPE(c_int, c_void_p, c_void_p)
+    ERROR_HANDLER = handler_type(lambda d, e: 0)
+    X.XSetErrorHandler.argtypes = [handler_type]
+    X.XSetErrorHandler(ERROR_HANDLER)
+
+
+class Screen:
+    def __init__(self):
+        self.dpy = X.XOpenDisplay(None)
+        if not self.dpy:
+            raise RuntimeError("cannot open the gamescope screen (DISPLAY=%s)" % os.environ.get("DISPLAY", ""))
+        self.root = X.XDefaultRootWindow(self.dpy)
+        self.atoms = {}
+
+    def atom(self, name):
+        if name not in self.atoms:
+            self.atoms[name] = X.XInternAtom(self.dpy, name.encode(), 0)
+        return self.atoms[name]
+
+    def raw(self, win, prop):
+        """Returns (format, bytes or list of numbers) or (0, None)."""
+        t, fmt, n, after, data = c_ulong(), c_int(), c_ulong(), c_ulong(), c_void_p()
+        ok = X.XGetWindowProperty(self.dpy, win, self.atom(prop), 0, 1 << 16, 0, 0,  # 0 = any type
+                                  ctypes.byref(t), ctypes.byref(fmt), ctypes.byref(n), ctypes.byref(after),
+                                  ctypes.byref(data))
+        if ok != 0 or not data.value:
+            return 0, None
+        try:
+            if fmt.value == 32:
+                arr = ctypes.cast(data, POINTER(c_ulong))
+                return 32, [arr[i] & 0xFFFFFFFF for i in range(n.value)]
+            if fmt.value == 8:
+                return 8, ctypes.string_at(data, n.value)
+            return fmt.value, None
+        finally:
+            X.XFree(data)
+
+    def numbers(self, win, prop):
+        fmt, val = self.raw(win, prop)
+        return val if fmt == 32 else []
+
+    def title(self, win):
+        fmt, val = self.raw(win, "_NET_WM_NAME")
+        if fmt != 8 or not val:
+            fmt, val = self.raw(win, "WM_NAME")
+        if fmt != 8 or not val:
+            return ""
+        return val.decode("utf-8", "replace").strip("\x00")
+
+    def wm_class(self, win):
+        fmt, val = self.raw(win, "WM_CLASS")
+        if fmt != 8 or not val:
+            return ""
+        parts = [p for p in val.decode("utf-8", "replace").split("\x00") if p]
+        return (parts[-1] if parts else "").lower()
+
+    def size(self, win):
+        r, x, y, w, h, b, d = c_ulong(), c_int(), c_int(), c_uint(), c_uint(), c_uint(), c_uint()
+        if not X.XGetGeometry(self.dpy, win, ctypes.byref(r), ctypes.byref(x), ctypes.byref(y),
+                              ctypes.byref(w), ctypes.byref(h), ctypes.byref(b), ctypes.byref(d)):
+            return 0, 0
+        return w.value, h.value
+
+    def children(self):
+        r, p, kids, n = c_ulong(), c_ulong(), POINTER(c_ulong)(), c_uint()
+        if not X.XQueryTree(self.dpy, self.root, ctypes.byref(r), ctypes.byref(p), ctypes.byref(kids), ctypes.byref(n)):
+            return []
+        try:
+            return [kids[i] for i in range(n.value)]
+        finally:
+            if kids:
+                X.XFree(kids)
+
+    def set_number(self, win, prop, value):
+        data = (c_ulong * 1)(value)
+        X.XChangeProperty(self.dpy, win, self.atom(prop), 6, 32, 0, ctypes.cast(data, c_void_p), 1)  # 6 = CARDINAL
+
+    def delete(self, win, prop):
+        X.XDeleteProperty(self.dpy, win, self.atom(prop))
+
+    def flush(self):
+        X.XFlush(self.dpy)
+
+    def alive(self):
+        # Drains replies; a closed gamescope makes XSync fail and end the process
+        X.XSync(self.dpy, 0)
+        return True
+
+
+# ------------------------------------------------------------------ the helper
+
+class Focus:
+    def __init__(self, scr):
+        self.scr = scr
+        self.mode = "home"      # "home" or "app"
+        self.apps = []          # game and app windows, oldest first
+        self.kind = {}          # window -> counts as a game or app (True / False)
+        self.last_check = 0.0
+        self.home = None
+        self.menu = None
+        self.marked = set()
+        self.target = -1        # what gamescope was last told (-1 = nothing yet)
+        self.last_scan = 0.0
+        self.info = {}          # window -> (class, title, w, h, pid)
+
+    def describe(self, w):
+        cls, title, ww, hh, pid = self.info.get(w, ("?", "?", 0, 0, 0))
+        return "0x%x %s \"%s\" %dx%d" % (w, cls, title[:40], ww, hh)
+
+    def scan_tree(self):
+        # Marks K.OS Home and the Quick Menu (also while they are still hidden,
+        # so the Quick Menu is an overlay before it is ever shown)
+        for w in self.scr.children():
+            if w in self.marked:
+                continue
+            t = self.scr.title(w)
+            if t == MENU_TITLE:
+                self.scr.set_number(w, "GAMESCOPE_EXTERNAL_OVERLAY", 1)
+                self.marked.add(w)
+                self.menu = w
+                log("Quick Menu window 0x%x marked as overlay" % w)
+            elif t == HOME_TITLE:
+                self.scr.set_number(w, "STEAM_GAME", STEAM_LAUNCHER_ID)
+                self.marked.add(w)
+                log("K.OS Home window 0x%x marked as launcher" % w)
+
+    def is_app(self, w, appid, pid):
+        if w in self.marked:
+            return False
+        cls = self.scr.wm_class(w)
+        title = self.scr.title(w)
+        ww, hh = self.scr.size(w)
+        self.info[w] = (cls, title, ww, hh, pid)
+        if title in (HOME_TITLE, MENU_TITLE):
+            return False
+        if ww < 200 or hh < 100:
+            return False
+        if cls == "steam" or cls == "steamwebhelper":
+            # Steam's main window stays hidden (Steam runs in the background).
+            # Sign-in, Steam Guard, update and Big Picture windows may show.
+            if not STEAM_ALLOWED.search(title) and ww >= 900 and hh >= 500:
+                return False
+        return True
+
+    def tick(self):
+        now = time.monotonic()
+        if now - self.last_scan > 0.5:
+            self.last_scan = now
+            self.scan_tree()
+
+        flat = self.scr.numbers(self.scr.root, "GAMESCOPE_FOCUSABLE_WINDOWS")
+        triplets = [(flat[i], flat[i + 1], flat[i + 2]) for i in range(0, len(flat) - 2, 3)]
+        present = set()
+        home = None
+        for w, appid, pid in triplets:
+            present.add(w)
+            if w in self.marked and w != self.menu:
+                home = w
+        if home is None:
+            for w, appid, pid in triplets:
+                if self.scr.title(w) == HOME_TITLE:
+                    home = w
+                    break
+        self.home = home
+
+        # Windows are looked at again twice a second: Steam's main window can
+        # start small and grow, a game window can start as a tiny splash.
+        recheck = now - self.last_check > 0.5
+        if recheck:
+            self.last_check = now
+        for w, appid, pid in triplets:
+            if w in self.kind and not recheck:
+                continue
+            was = self.kind.get(w)
+            now_app = self.is_app(w, appid, pid)
+            self.kind[w] = now_app
+            if now_app and not was:
+                # A game or app that just opened comes to the front
+                self.apps.append(w)
+                self.mode = "app"
+                log("new window in front: %s appid=%d pid=%d" % (self.describe(w), appid, pid))
+            elif was and not now_app:
+                self.apps.remove(w)
+                log("window no longer counts as an app: %s" % self.describe(w))
+
+        # Closed windows
+        for w in [w for w in self.apps if w not in present]:
+            self.apps.remove(w)
+            log("window closed: %s" % self.describe(w))
+        for w in [w for w in self.kind if w not in present]:
+            del self.kind[w]
+            self.info.pop(w, None)
+        if self.mode == "app" and not self.apps:
+            self.mode = "home"
+            log("nothing open, K.OS Home in front")
+
+        self.apply()
+
+    def apply(self):
+        want = self.apps[-1] if (self.mode == "app" and self.apps) else self.home
+        if want == self.target:
+            return
+        if want:
+            self.scr.set_number(self.scr.root, "GAMESCOPECTRL_BASELAYER_WINDOW", want)
+            log("gamescope shows %s" % ("K.OS Home" if want == self.home else self.describe(want)))
+        else:
+            # No K.OS Home yet: let gamescope pick by itself
+            self.scr.delete(self.scr.root, "GAMESCOPECTRL_BASELAYER_WINDOW")
+        self.scr.flush()
+        self.target = want
+
+    def command(self, cmd):
+        if cmd == "home":
+            self.mode = "home"
+            self.apply()
+            return "ok"
+        if cmd == "resume":
+            if not self.apps:
+                return "none"
+            self.mode = "app"
+            self.apply()
+            return "ok"
+        if cmd == "toggle":
+            if self.mode == "home" and self.apps:
+                self.mode = "app"
+            else:
+                self.mode = "home"
+            self.apply()
+            return "ok"
+        if cmd == "state":
+            root = self.scr.root
+            return json.dumps({
+                "mode": self.mode,
+                "home": "0x%x" % self.home if self.home else None,
+                "menu": "0x%x" % self.menu if self.menu else None,
+                "apps": [self.describe(w) for w in self.apps],
+                "shown": "0x%x" % self.target if self.target and self.target > 0 else None,
+                "gamescope_focused_window": ["0x%x" % v for v in self.scr.numbers(root, "GAMESCOPE_FOCUSED_WINDOW")],
+                "gamescope_focused_app": self.scr.numbers(root, "GAMESCOPE_FOCUSED_APP"),
+                "baselayer_window": ["0x%x" % v for v in self.scr.numbers(root, "GAMESCOPECTRL_BASELAYER_WINDOW")],
+                "baselayer_appid_from_steam": self.scr.numbers(root, "GAMESCOPECTRL_BASELAYER_APPID"),
+                "focusable": [self.describe(w) for w in self.scr.numbers(root, "GAMESCOPE_FOCUSABLE_WINDOWS")[0::3]],
+            }, ensure_ascii=False)
+        return "unknown"
+
+
+def daemon():
+    load_x11()
+    scr = Screen()
+    focus = Focus(scr)
+    try:
+        os.unlink(SOCK)
+    except OSError:
+        pass
+    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    srv.bind(SOCK)
+    os.chmod(SOCK, 0o600)
+    srv.listen(8)
+    srv.setblocking(False)
+    log("started (DISPLAY=%s)" % os.environ.get("DISPLAY", ""))
+    last_save = 0.0
+    try:
+        while True:
+            ready, _, _ = select.select([srv], [], [], TICK)
+            if ready:
+                try:
+                    c, _ = srv.accept()
+                    c.settimeout(1.0)
+                    line = c.recv(256).decode("utf-8", "replace").strip()
+                    focus.tick()
+                    answer = focus.command(line)
+                    if line != "state":
+                        log("command %s: %s" % (line, answer))
+                    c.sendall((answer + "\n").encode())
+                    c.close()
+                except OSError:
+                    pass
+            focus.tick()
+            if time.monotonic() - last_save > 5:
+                last_save = time.monotonic()
+                try:
+                    with open(STATE_FILE + ".tmp", "w", encoding="utf-8") as f:
+                        f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + focus.command("state") + "\n")
+                    os.replace(STATE_FILE + ".tmp", STATE_FILE)
+                except OSError:
+                    pass
+            # When gamescope closes, this fails and libX11 ends the helper
+            scr.alive()
+    finally:
+        try:
+            os.unlink(SOCK)
+        except OSError:
+            pass
+
+
+def main():
+    if len(sys.argv) != 2 or sys.argv[1] not in ("daemon", "home", "resume", "toggle", "state"):
+        print(__doc__)
+        return 2
+    cmd = sys.argv[1]
+    if cmd == "daemon":
+        daemon()
+        return 0
+    answer = send(cmd)
+    if answer is None:
+        print("kos-gamescope-focus: not running (only in the gamescope test session)")
+        return 1
+    print(answer)
+    return 0 if answer == "ok" or cmd == "state" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -128,6 +128,10 @@ fi
 echo $$ > "${PIDFILE}"
 
 if [ "${KOS_HOME_ENGINE:-}" != "chrome" ] && [ -x "${ELECTRON}" ] && [ -f "${SHELL_APP}/main.js" ]; then
+    if [ "${KOS_GAMESCOPE:-}" = "1" ]; then
+        # gamescope test session: gamescope only shows X11 windows
+        exec "${ELECTRON}" --ozone-platform=x11 "${SHELL_APP}" "--kos-url=${URL}" ${INTRO}
+    fi
     exec "${ELECTRON}" --ozone-platform-hint=auto "${SHELL_APP}" "--kos-url=${URL}" ${INTRO}
 fi
 

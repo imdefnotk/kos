@@ -50,6 +50,11 @@ const HOME_URL = argValue('kos-url', 'http://127.0.0.1:47800/');
 const INTRO_VIDEO = '/usr/share/kos/boot/kos-startup.webm';
 const WANT_INTRO = process.argv.includes('--kos-intro') && fs.existsSync(INTRO_VIDEO);
 const DEV = process.env.KOS_DEV === '1';
+// gamescope test session (see /usr/libexec/kos-gamescope-focus): no KWin there.
+// gamescope shows one window at a time and draws the Quick Menu as an overlay
+// on top of the game, so the game never loses focus.
+const GAMESCOPE = process.env.KOS_GAMESCOPE === '1';
+const FOCUS_SOCKET = path.join(process.env.XDG_RUNTIME_DIR || '/tmp', 'kos-focus.sock');
 const INTRO_MAX_MS = 15000; // never wait longer than this for the intro
 
 // Sound may start without a button press (home music, intro video)
@@ -193,9 +198,13 @@ function finishIntro() {
 
 function createWindow() {
   Menu.setApplicationMenu(null);
+  // gamescope: the window must already have the screen's size (gamescope
+  // scales a smaller window up, which looks blurry)
+  const area = screen.getPrimaryDisplay().bounds;
   win = new BrowserWindow({
     title: 'K.OS Home',
     show: false,
+    ...(GAMESCOPE ? { x: area.x, y: area.y, width: area.width, height: area.height } : {}),
     fullscreen: true,
     kiosk: true,
     frame: false,
@@ -290,10 +299,32 @@ ipcMain.on('kos-intro-done', (e) => {
 
 /* ---------- Quick Menu ---------- */
 
+const FOCUS_COMMANDS = { 'KOS Show Home': 'home', 'KOS Resume Game': 'resume', 'KOS Toggle Home': 'toggle' };
+
+function focusAction(cmd, fallback, finish) {
+  // gamescope test session: the K.OS focus helper does the window actions
+  const c = net.createConnection(FOCUS_SOCKET);
+  let answered = false;
+  const timer = setTimeout(() => { c.destroy(); if (!answered) { answered = true; fallback(); } }, 3000);
+  c.setEncoding('utf8');
+  c.on('connect', () => c.write(cmd + '\n'));
+  c.on('data', () => { if (!answered) { answered = true; clearTimeout(timer); c.end(); finish(); } });
+  c.on('error', () => { clearTimeout(timer); if (!answered) { answered = true; fallback(); } });
+}
+
 function kwinAction(name, done) {
   // K.OS window actions from the K.OS Console KWin script. "done" (optional)
   // runs once the window manager has carried out the action (or gave up).
+  // In the gamescope test session the K.OS focus helper does them instead.
   const finish = () => { if (done) { const d = done; done = null; d(); } };
+  if (FOCUS_COMMANDS[name] && fs.existsSync(FOCUS_SOCKET)) {
+    focusAction(FOCUS_COMMANDS[name], () => kwinCall(name, finish), finish);
+    return;
+  }
+  kwinCall(name, finish);
+}
+
+function kwinCall(name, finish) {
   const args = ['call', '--session', '--dest', 'org.kde.kglobalaccel', '--object-path', '/component/kwin',
     '--method', 'org.kde.kglobalaccel.Component.invokeShortcut', "'" + name + "'"];
   execFile('gdbus', args, { timeout: 5000 }, (err) => {
@@ -445,6 +476,9 @@ function createMenuWindow() {
     alwaysOnTop: true,
     skipTaskbar: true,
     resizable: true,
+    // gamescope: the Quick Menu must never take the keyboard from the game
+    // (that is what made Dark Souls 3 go black and silent)
+    focusable: !GAMESCOPE,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -496,9 +530,14 @@ function showMenu() {
   menuOpen = true;
   menuShownAt = Date.now();
   menuWin.webContents.send('kos-menu-show');
-  menuWin.show();
-  if (!menuWin.isFullScreen()) { menuWin.setFullScreen(true); }
-  menuWin.focus();
+  if (GAMESCOPE) {
+    // Shown as a gamescope overlay at exactly the screen's size, never focused
+    menuWin.showInactive();
+  } else {
+    menuWin.show();
+    if (!menuWin.isFullScreen()) { menuWin.setFullScreen(true); }
+    menuWin.focus();
+  }
   padReset();
   tellInput('menu-open');
   updateUi();

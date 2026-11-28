@@ -101,6 +101,9 @@ if [ "${IS_DECK}" = "0" ]; then
     test -x /usr/bin/kos-start-session
     test -x /usr/libexec/kos-shell
     command -v kwin_wayland
+    # gamescope test session (kos-gamescope-test): gamescope must be in the image
+    command -v gamescope
+    test -x /usr/libexec/kos-gamescope-focus
 else
     # Gaming Mode test image: Steam Gaming Mode already starts Steam, so no K.OS
     # session and no KDE autostart.

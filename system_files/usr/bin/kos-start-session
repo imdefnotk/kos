@@ -170,6 +170,32 @@ export KOS_SESSION=1
 
 stop_leftovers
 
+# gamescope TEST session (one run only). Turned on with: kos-gamescope-test on
+# The switch file is used up right here, so whatever happens next (the test
+# ends, the PC restarts, or the power button is held), the next start is
+# normal K.OS again. Plan: claude/gamescope-test-plan.md in the K.OS project.
+GS_TEST="${HOME}/.config/kos-gamescope-test"
+if [ -f "${GS_TEST}" ]; then
+    rm -f "${GS_TEST}"
+    if command -v gamescope >/dev/null 2>&1; then
+        export KOS_GAMESCOPE=1
+        export XDG_CURRENT_DESKTOP=gamescope
+        export XDG_SESSION_DESKTOP=gamescope
+        log "starting the gamescope TEST session ($(gamescope --version 2>&1 | grep -m1 -i gamescope))"
+        echo "$(date +%s)" > "${STATE_DIR}/gamescope-test-started"
+        started=$(date +%s)
+        # --steam             : gamescope's console mode (overlays, focus control)
+        # --xwayland-count 1  : one X11 screen for K.OS Home, the Quick Menu,
+        #                       games and Chrome, so the K.OS focus helper sees them all
+        gamescope --steam --xwayland-count 1 -- /usr/libexec/kos-shell >> "${LOG}" 2>&1
+        code=$?
+        log "gamescope test session ended after $(( $(date +%s) - started ))s (exit code ${code}), next start is normal K.OS"
+        echo 0 > "${FAILS_FILE}"
+        exit "${code}"
+    fi
+    log "gamescope test asked for, but gamescope is not installed: normal K.OS"
+fi
+
 KWIN="kwin_wayland_wrapper"
 command -v "${KWIN}" >/dev/null 2>&1 || KWIN="kwin_wayland"
 

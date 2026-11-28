@@ -40,6 +40,7 @@ import os
 import pwd
 import select
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -176,6 +177,22 @@ def kos_action(name):
     if not user:
         return
     uname, uid, _ = user
+    # gamescope test session: the K.OS focus helper does the window actions
+    # (/usr/libexec/kos-gamescope-focus, its socket only exists there)
+    focus_cmd = {"KOS Show Home": "home", "KOS Resume Game": "resume", "KOS Toggle Home": "toggle"}.get(name)
+    focus_sock = "/run/user/%d/kos-focus.sock" % uid
+    if focus_cmd and os.path.exists(focus_sock):
+        def run_focus():
+            try:
+                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as c:
+                    c.settimeout(3)
+                    c.connect(focus_sock)
+                    c.sendall((focus_cmd + "\n").encode())
+                    c.recv(64)
+            except OSError:
+                log.info("K.OS focus action %s failed", focus_cmd)
+        threading.Thread(target=run_focus, daemon=True).start()
+        return
     bus = "unix:path=/run/user/%d/bus" % uid
     cmd = ["runuser", "-u", uname, "--", "env", "DBUS_SESSION_BUS_ADDRESS=" + bus,
            "XDG_RUNTIME_DIR=/run/user/%d" % uid,

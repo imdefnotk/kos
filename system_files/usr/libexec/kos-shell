@@ -19,7 +19,14 @@ step "started (WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-} DISPLAY=${DISPLAY:-})"
 if command -v dbus-update-activation-environment >/dev/null 2>&1; then
     dbus-update-activation-environment --systemd \
         WAYLAND_DISPLAY DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE \
-        XDG_SESSION_DESKTOP KDE_SESSION_VERSION KOS_SESSION LANG LANGUAGE >/dev/null 2>&1 || true
+        XDG_SESSION_DESKTOP KDE_SESSION_VERSION KOS_SESSION KOS_GAMESCOPE LANG LANGUAGE >/dev/null 2>&1 || true
+fi
+
+# gamescope test session: no KWin, the K.OS focus helper decides which window
+# is in front (see /usr/libexec/kos-gamescope-focus)
+if [ "${KOS_GAMESCOPE:-}" = "1" ]; then
+    step "gamescope test session: starting the K.OS focus helper"
+    nohup /usr/libexec/kos-gamescope-focus daemon >> "${LOG}" 2>&1 &
 fi
 
 # For the log: which program owns the shortcut service (must be this KWin,
