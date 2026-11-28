@@ -655,9 +655,6 @@ class Pad:
                         xbox_tap(self.link)
                     self.guide_down = False
                 return
-            if self.menu:
-                self.ui_button(ev.code, ev.value)
-                return
             name = self.name_of.get(ev.code)
             # Xbox button + Menu = Steam's own Xbox button (Steam's menu in Big
             # Picture: settings, Exit Big Picture, power). The plain Xbox button
@@ -666,6 +663,8 @@ class Pad:
                 if ev.value == 1 and not self.chord_steam:
                     self.chord_steam = True
                     self.guide_used = True
+                    if self.link:
+                        self.link.send("steam")  # K.OS Home must not take the screen from Steam's menu
                     self.clone.write(e.EV_KEY, e.BTN_MODE, 1)
                     self.clone.syn()
                 elif ev.value == 0 and self.chord_steam:
@@ -682,6 +681,11 @@ class Pad:
                 elif ev.value == 0 and self.chord_esc:
                     self.chord_esc = False
                     self.keys.press(e.KEY_ESC, 0)
+                return
+            # K.OS Home or the Quick Menu in front: the press goes to K.OS
+            # (the two Xbox button combos above still work everywhere)
+            if self.menu:
+                self.ui_button(ev.code, ev.value)
                 return
             if name is None:
                 self.clone.write(e.EV_KEY, ev.code, ev.value)

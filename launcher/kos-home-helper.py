@@ -1182,10 +1182,16 @@ def desktop_mode():
     return True
 
 
+# When K.OS Home last started a game or app (time.monotonic()). While something
+# is starting, the K.OS Home shell does not take the screen back (see /api/running).
+LAST_START = [0.0]
+
+
 def open_app(app_id):
     """Returns (handled, error). On Windows the launcher opens apps itself."""
     if IS_WINDOWS:
         return False, None
+    LAST_START[0] = time.monotonic()
     cmd = LINUX_APPS.get(app_id)
     if not cmd:
         return True, "unknown"
@@ -1301,8 +1307,13 @@ class Handler(BaseHTTPRequestHandler):
             appid = self.server.watcher.running()
             # alive: the game's process is there right now (appid stays set for
             # 10 s after it disappears, see GameWatcher.GONE_FOR)
+            # webapps / starting / steamUser: for the K.OS Home shell, which takes
+            # the screen back when another window covers K.OS Home with nothing open
             self.send_json({"ok": True, "appid": appid, "alive": self.server.watcher.is_alive(),
-                            "name": self.server.game_name(appid) if appid else ""})
+                            "name": self.server.game_name(appid) if appid else "",
+                            "webapps": len(open_webapps()),
+                            "starting": time.monotonic() - LAST_START[0] < 90,
+                            "steamUser": bool(self.server.steam.snapshot().get("user"))})
             return
 
         if path == "/api/quick":
@@ -1360,6 +1371,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 # The game's controller layout is ready before the game opens
                 self.server.controller.apply(appid, self.server.traits_for(appid))
+                LAST_START[0] = time.monotonic()
                 open_steam_url("steam://rungameid/%d" % appid)
                 log.info("launch %d", appid)
                 self.send_json({"ok": True})

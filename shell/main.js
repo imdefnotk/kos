@@ -70,6 +70,9 @@ const linkClients = new Set();
 let padCount = 0;        // controllers connected, as told by kos-input
 let uiOn = false;        // last ui-on / ui-off sent to kos-input
 let uiOffTimer = null;
+let menuOverHome = false; // the Quick Menu was opened over K.OS Home (not over a game or app)
+let homeLoadedAt = 0;     // when K.OS Home first appeared (Date.now())
+let steamMenuAt = 0;      // when Steam's own menu was last opened (Xbox + Menu)
 let quitting = false;
 let introDone = !WANT_INTRO;
 let helperUp = false;
@@ -153,6 +156,7 @@ function loadHome() {
     return;
   }
   homeLoaded = true;
+  if (!homeLoadedAt) { homeLoadedAt = Date.now(); }
   showingWaiting = false;
   win.loadURL(HOME_URL);
 }
@@ -362,6 +366,55 @@ function padReset() {
   }
 }
 
+/* ---------- K.OS Home keeps the screen at power on ----------
+   While Steam starts, its small windows (for example "verifying installation")
+   can take the screen from K.OS Home. Then the controller went to that window
+   and the music stayed faded out until the Xbox button was pressed. In the
+   first minutes after power on, if another window is in front while no game or
+   app is open or starting, K.OS Home takes the screen back after 3 seconds.
+   Never before Steam has a signed-in user (Steam's sign-in window needs the
+   screen), and never after Steam's own menu was opened (Xbox + Menu). */
+
+const GUARD_FOR_MS = 3 * 60 * 1000;
+let guardStrikes = 0;
+let guardBusy = false;
+
+function runningState() {
+  return new Promise((resolve) => {
+    const req = http.get(HOME_URL + 'api/running', { timeout: 1500 }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => { body += chunk; });
+      res.on('end', () => { try { resolve(JSON.parse(body)); } catch (e) { resolve(null); } });
+    });
+    req.on('timeout', () => { req.destroy(); resolve(null); });
+    req.on('error', () => resolve(null));
+  });
+}
+
+async function guardHome() {
+  if (guardBusy) { return; }
+  const now = Date.now();
+  if (!homeLoadedAt || now - homeLoadedAt > GUARD_FOR_MS || now - steamMenuAt < GUARD_FOR_MS ||
+      menuOpen || !alive(win) || homeInFront()) {
+    guardStrikes = 0;
+    return;
+  }
+  guardBusy = true;
+  const r = await runningState();
+  guardBusy = false;
+  if (!r || !r.ok || r.appid || r.webapps || r.starting || !r.steamUser || menuOpen || homeInFront()) {
+    guardStrikes = 0;
+    return;
+  }
+  guardStrikes += 1;
+  if (guardStrikes >= 2) {
+    guardStrikes = 0;
+    console.log('K.OS link: another window covered K.OS Home with nothing open, K.OS Home back in front');
+    kwinAction('KOS Show Home');
+  }
+}
+
 ipcMain.on('kos-pad-hello', (e) => {
   if ((alive(win) && e.sender === win.webContents) || (alive(menuWin) && e.sender === menuWin.webContents)) {
     e.sender.send('kos-pad-link', linkClients.size > 0, padCount);
@@ -399,12 +452,12 @@ function createMenuWindow() {
   menuWin.on('close', (e) => {
     if (!quitting) {
       e.preventDefault();
-      hideMenu();
+      hideMenu(false);
     }
   });
   // Clicking or Alt+Tab to another window closes the menu
   menuWin.on('blur', () => {
-    if (menuOpen && Date.now() - menuShownAt > 400) { hideMenu(); }
+    if (menuOpen && Date.now() - menuShownAt > 400) { hideMenu(false); }
   });
   const wc = menuWin.webContents;
   wc.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -432,6 +485,7 @@ function showMenu() {
     menuWin.webContents.once('did-finish-load', () => showMenu());
     return;
   }
+  menuOverHome = homeInFront();
   menuOpen = true;
   menuShownAt = Date.now();
   menuWin.webContents.send('kos-menu-show');
@@ -443,7 +497,10 @@ function showMenu() {
   updateUi();
 }
 
-function hideMenu() {
+// giveBack: the Quick Menu closes to go back to what it covered (B, Xbox tap,
+// "Oyuna dön", screenshot, Steam overlay). If that was a game or app, ask for it
+// by name: left alone, the window manager put K.OS Home in front instead.
+function hideMenu(giveBack) {
   if (!menuOpen) { return; }
   menuOpen = false;
   if (menuWin) {
@@ -452,17 +509,20 @@ function hideMenu() {
   }
   padReset();
   tellInput('menu-closed');
+  if (giveBack && !menuOverHome) {
+    setTimeout(() => kwinAction('KOS Resume Game'), 100);
+  }
   updateUi();
 }
 
 function goHome() {
-  hideMenu();
+  hideMenu(false);
   // Give the window manager a moment to put the game back first
   setTimeout(() => kwinAction('KOS Show Home'), 150);
 }
 
 function pressKeys(combo) {
-  hideMenu();
+  hideMenu(true);
   if (/^KEY_[A-Z0-9_]+(\+KEY_[A-Z0-9_]+){0,3}$/.test(combo)) {
     setTimeout(() => tellInput('key ' + combo), 350);
   }
@@ -470,9 +530,10 @@ function pressKeys(combo) {
 
 function handleLink(line) {
   const cmd = line.trim();
-  if (cmd === 'menu') { if (menuOpen) { hideMenu(); } else { showMenu(); } }
+  if (cmd === 'menu') { if (menuOpen) { hideMenu(true); } else { showMenu(); } }
   else if (cmd === 'home') { goHome(); }
-  else if (cmd === 'close') { hideMenu(); }
+  else if (cmd === 'close') { hideMenu(true); }
+  else if (cmd === 'steam') { steamMenuAt = Date.now(); }
   else if (cmd.startsWith('pad ')) {
     const m = /^pad ([A-Z]{1,5}) ([01])$/.exec(cmd);
     if (m) { routePad(m[1], m[2] === '1'); }
@@ -520,7 +581,7 @@ function startLink() {
 
 ipcMain.on('kos-menu', (e, action, arg) => {
   if (!menuWin || e.sender !== menuWin.webContents) { return; }
-  if (action === 'close' || action === 'resume') { hideMenu(); }
+  if (action === 'close' || action === 'resume') { hideMenu(true); }
   else if (action === 'home') { goHome(); }
   else if (action === 'keys') { pressKeys(String(arg || '')); }
 });
@@ -534,5 +595,6 @@ app.whenReady().then(() => {
   // Safety net: check once a second who is in front, in case a focus change
   // was missed (the controller must never stay stuck on K.OS behind a game)
   setInterval(updateUi, 1000);
+  setInterval(guardHome, 1500);
 });
 app.on('window-all-closed', () => app.quit());

@@ -158,21 +158,28 @@
     master.gain.linearRampToValueAtTime(v, t + (seconds || 1.2));
   }
 
-  var trackFade = null;
+  /* The music file loops inside the Web Audio engine, sample exact. (A plain
+     audio player left a tiny gap at every loop restart: the music "stuttered"
+     for an instant every 32 seconds.) track = { gain, buffer, source }. */
   function fadeTrack(v, seconds) {
-    clearInterval(trackFade);
-    var start = track.volume;
-    var steps = Math.max(1, Math.round((seconds || 1.2) * 20));
-    var i = 0;
-    if (v > 0 && track.paused) { track.play().catch(function () {}); }
-    trackFade = setInterval(function () {
-      i++;
-      track.volume = Math.max(0, Math.min(1, start + (v - start) * (i / steps)));
-      if (i >= steps) {
-        clearInterval(trackFade);
-        if (v === 0) { track.pause(); }
-      }
-    }, 50);
+    var g = track.gain.gain;
+    var t = ctx.currentTime;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(v, t + (seconds || 1.2));
+  }
+
+  function startTrack() {
+    // Plays the loop for good, silent until a fade brings it up. Called again
+    // if the loop ever stops (for example after the sound output came back).
+    if (!track || track.source) { return; }
+    var src = ctx.createBufferSource();
+    src.buffer = track.buffer;
+    src.loop = true;
+    src.connect(track.gain);
+    src.onended = function () { if (track && track.source === src) { track.source = null; } };
+    src.start();
+    track.source = src;
   }
 
   function findTrack(done) {
@@ -181,13 +188,21 @@
     var names = ['audio/ambient.mp3', 'audio/ambient.ogg', 'audio/kos-idle-ambient.ogg'];
     var i = 0;
     (function next() {
-      if (i >= names.length) { done(); return; }
-      var a = new Audio();
+      if (i >= names.length || !window.fetch) { done(); return; }
       var src = names[i++];
-      a.preload = 'auto';
-      a.oncanplaythrough = function () { a.oncanplaythrough = null; a.onerror = null; a.loop = true; a.volume = 0; track = a; done(); };
-      a.onerror = function () { a.oncanplaythrough = null; a.onerror = null; next(); };
-      a.src = src;
+      fetch(src).then(function (r) {
+        if (!r.ok) { throw new Error('missing'); }
+        return r.arrayBuffer();
+      }).then(function (data) {
+        return new Promise(function (resolve, reject) { ctx.decodeAudioData(data, resolve, reject); });
+      }).then(function (buffer) {
+        var g = ctx.createGain();
+        g.gain.value = 0;
+        g.connect(ctx.destination);
+        track = { gain: g, buffer: buffer, source: null };
+        startTrack();
+        done();
+      }).catch(function () { next(); });
     })();
   }
 
@@ -196,7 +211,7 @@
   function wake() {
     if (!setup()) { return; }
     if (ctx.state === 'suspended') { ctx.resume().catch(function () {}); }
-    if (track && target() > 0 && track.paused) { track.play().catch(function () {}); }
+    startTrack();
   }
 
   window.KOSAudio = {
@@ -221,7 +236,7 @@
       setInterval(function () {
         if (!ctx) { return; }
         if (ctx.state === 'suspended' && target() > 0) { ctx.resume().catch(function () {}); }
-        if (track && target() > 0 && track.paused) { track.play().catch(function () {}); }
+        startTrack();
       }, 2000);
     },
     wake: wake,
