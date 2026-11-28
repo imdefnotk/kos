@@ -90,40 +90,67 @@ echo "Saved: ${OUT}"
 # top (for example D:\KOS-diag, made once in Windows). Drives are first looked
 # at read-only, and only the drive with that folder is opened for writing, just
 # long enough to copy this one file. Nothing else on Windows is touched.
+# Opening an internal drive needs the password: when kos-diag runs in Konsole
+# it asks once (the system then remembers it for a few minutes). The drive
+# where the folder was found is remembered, so later runs open only that one.
 WIN_DIR="KOS-diag"
+REMEMBER="${HOME}/.config/kos/diag-windows-drive"
 copied=""
 
+ASK="--no-user-interaction"
+[ -t 0 ] && ASK=""
+
 mounted_at() { findmnt -no TARGET --source "$1" 2>/dev/null | head -n 1; }
+open_drive() {
+    # Prints where the drive was opened, for example /run/media/user/New Volume
+    # shellcheck disable=SC2086
+    udisksctl mount ${ASK} -b "$1" "${@:2}" 2>/dev/null | sed -n 's/^Mounted .* at \(.*\)$/\1/p' | sed 's/\.$//'
+}
+
+try_drive() {
+    local dev="$1" mp we_mounted=""
+    mp="$(mounted_at "${dev}")"
+    if [ -z "${mp}" ]; then
+        mp="$(open_drive "${dev}" -o ro)"
+        [ -n "${mp}" ] || return 1
+        we_mounted="yes"
+    fi
+    if [ -d "${mp}/${WIN_DIR}" ]; then
+        if [ -n "${we_mounted}" ]; then
+            # Open this one drive for writing
+            udisksctl unmount ${ASK} -b "${dev}" >/dev/null 2>&1
+            mp="$(open_drive "${dev}")"
+        fi
+        if [ -n "${mp}" ] && cp "${OUT}" "${mp}/${WIN_DIR}/kos-diag.txt" 2>/dev/null; then
+            sync
+            copied="${dev}"
+            mkdir -p "$(dirname "${REMEMBER}")"
+            lsblk -no UUID "${dev}" > "${REMEMBER}" 2>/dev/null
+        else
+            echo "Found the ${WIN_DIR} folder on ${dev} but could not write to it."
+            echo "(If Windows was shut down with Fast Startup or hibernated, it locks the drive.)"
+        fi
+    fi
+    if [ -n "${we_mounted}" ]; then
+        udisksctl unmount ${ASK} -b "${dev}" >/dev/null 2>&1
+    fi
+    [ -n "${copied}" ]
+}
 
 if command -v udisksctl >/dev/null 2>&1; then
-    while read -r dev fstype; do
-        [ "${fstype}" = "ntfs" ] || continue
-        [ -n "${copied}" ] && break
-        mp="$(mounted_at "${dev}")"
-        we_mounted=""
-        if [ -z "${mp}" ]; then
-            mp="$(udisksctl mount --no-user-interaction -b "${dev}" -o ro 2>/dev/null | sed -n 's/^Mounted .* at \(.*\)$/\1/p' | sed 's/\.$//')"
-            [ -n "${mp}" ] || continue
-            we_mounted="yes"
-        fi
-        if [ -d "${mp}/${WIN_DIR}" ]; then
-            if [ -n "${we_mounted}" ]; then
-                # Open this one drive for writing
-                udisksctl unmount --no-user-interaction -b "${dev}" >/dev/null 2>&1
-                mp="$(udisksctl mount --no-user-interaction -b "${dev}" 2>/dev/null | sed -n 's/^Mounted .* at \(.*\)$/\1/p' | sed 's/\.$//')"
-            fi
-            if [ -n "${mp}" ] && cp "${OUT}" "${mp}/${WIN_DIR}/kos-diag.txt" 2>/dev/null; then
-                sync
-                copied="${dev}"
-            else
-                echo "Found the ${WIN_DIR} folder on ${dev} but could not write to it."
-                echo "(If Windows was shut down with Fast Startup or hibernated, it locks the drive.)"
-            fi
-        fi
-        if [ -n "${we_mounted}" ]; then
-            udisksctl unmount --no-user-interaction -b "${dev}" >/dev/null 2>&1
-        fi
-    done < <(lsblk -rno PATH,FSTYPE 2>/dev/null)
+    [ -t 0 ] && echo "Copying for Windows. If asked, type your password (the one you log in with)."
+    # The drive from last time first
+    if [ -s "${REMEMBER}" ]; then
+        dev="$(blkid -U "$(cat "${REMEMBER}")" 2>/dev/null)"
+        [ -n "${dev}" ] && try_drive "${dev}"
+    fi
+    if [ -z "${copied}" ]; then
+        # Drives with a name (like "New Volume", usually a data drive) first,
+        # so the Windows system drive (usually no name) is rarely looked at
+        while read -r _ dev; do
+            try_drive "${dev}" && break
+        done < <(lsblk -rno PATH,FSTYPE,LABEL 2>/dev/null | awk '$2 == "ntfs" { print ($3 == "" ? 1 : 0), $1 }' | sort -s -k1,1)
+    fi
 fi
 
 if [ -n "${copied}" ]; then

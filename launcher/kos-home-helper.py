@@ -1184,7 +1184,10 @@ def desktop_mode():
 
 # When K.OS Home last started a game or app (time.monotonic()). While something
 # is starting, the K.OS Home shell does not take the screen back (see /api/running).
-LAST_START = [0.0]
+# Starts far in the past: time.monotonic() counts from power on, so 0.0 made
+# "starting" true for the first 90 seconds after every power on (music faded and
+# K.OS Home did not take the screen back from Steam's start-up windows).
+LAST_START = [-1000000.0]
 
 
 def open_app(app_id):
