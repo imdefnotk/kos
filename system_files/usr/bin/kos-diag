@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # kos-diag: collects everything Claude usually asks for into one file.
 # Type "kos-diag" in Konsole (Ctrl+Alt+T). The file is ~/kos-diag.txt
-# (it is replaced every time). Nothing is changed on the system.
+# (it is replaced every time). Nothing is changed on the system, except one
+# copy of the file in a KOS-diag folder on a Windows drive, if that folder exists.
 set -uo pipefail
 
 OUT="${HOME}/kos-diag.txt"
@@ -84,4 +85,50 @@ section() { printf '\n===== %s =====\n' "$1"; }
 } > "${OUT}" 2>&1
 
 echo "Saved: ${OUT}"
-echo "Send this file to Claude."
+
+# Copy for Windows: only if a Windows drive has a folder named KOS-diag at its
+# top (for example D:\KOS-diag, made once in Windows). Drives are first looked
+# at read-only, and only the drive with that folder is opened for writing, just
+# long enough to copy this one file. Nothing else on Windows is touched.
+WIN_DIR="KOS-diag"
+copied=""
+
+mounted_at() { findmnt -no TARGET --source "$1" 2>/dev/null | head -n 1; }
+
+if command -v udisksctl >/dev/null 2>&1; then
+    while read -r dev fstype; do
+        [ "${fstype}" = "ntfs" ] || continue
+        [ -n "${copied}" ] && break
+        mp="$(mounted_at "${dev}")"
+        we_mounted=""
+        if [ -z "${mp}" ]; then
+            mp="$(udisksctl mount --no-user-interaction -b "${dev}" -o ro 2>/dev/null | sed -n 's/^Mounted .* at \(.*\)$/\1/p' | sed 's/\.$//')"
+            [ -n "${mp}" ] || continue
+            we_mounted="yes"
+        fi
+        if [ -d "${mp}/${WIN_DIR}" ]; then
+            if [ -n "${we_mounted}" ]; then
+                # Open this one drive for writing
+                udisksctl unmount --no-user-interaction -b "${dev}" >/dev/null 2>&1
+                mp="$(udisksctl mount --no-user-interaction -b "${dev}" 2>/dev/null | sed -n 's/^Mounted .* at \(.*\)$/\1/p' | sed 's/\.$//')"
+            fi
+            if [ -n "${mp}" ] && cp "${OUT}" "${mp}/${WIN_DIR}/kos-diag.txt" 2>/dev/null; then
+                sync
+                copied="${dev}"
+            else
+                echo "Found the ${WIN_DIR} folder on ${dev} but could not write to it."
+                echo "(If Windows was shut down with Fast Startup or hibernated, it locks the drive.)"
+            fi
+        fi
+        if [ -n "${we_mounted}" ]; then
+            udisksctl unmount --no-user-interaction -b "${dev}" >/dev/null 2>&1
+        fi
+    done < <(lsblk -rno PATH,FSTYPE 2>/dev/null)
+fi
+
+if [ -n "${copied}" ]; then
+    echo "Also copied to Windows: ${WIN_DIR}\\kos-diag.txt (on ${copied})"
+    echo "In Windows, tell Claude the diag is there."
+else
+    echo "No ${WIN_DIR} folder found on a Windows drive. Send ${OUT} to Claude."
+fi

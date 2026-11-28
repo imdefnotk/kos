@@ -1725,13 +1725,31 @@
 
   function sfx(kind) { if (window.KOSAudio) { KOSAudio.ui(kind); } }
 
-  /* Music fades out while another window (Netflix, a game) is in front. */
+  /* Music fades out while a game or app (Netflix, a game) is open in front.
+     Losing focus alone is not enough: at power on, Steam's small start-up
+     windows took the focus for a few seconds with nothing open, and the music
+     stopped for about 20 seconds. On K.OS the helper says whether a game or app
+     is really open; without the helper (a PC browser) losing focus is used. */
+  var openElsewhere = null;  // true / false from the helper, null = not known
   function syncDuck() {
     if (!window.KOSAudio) { return; }
-    KOSAudio.duck(document.hidden || !document.hasFocus() || state.overlay === 'launch');
+    var away = !document.hasFocus();
+    var busy = openElsewhere === null ? true : openElsewhere;
+    KOSAudio.duck(document.hidden || state.overlay === 'launch' || (away && busy));
   }
+  function checkOpenElsewhere() {
+    if (!live.on || live.platform !== 'linux') { openElsewhere = null; syncDuck(); return; }
+    api('/api/running', { timeout: 3000 }).then(function (r) {
+      var busy = !!(r && (r.appid || r.webapps || r.starting));
+      if (busy !== openElsewhere) { trace('music: ' + (busy ? 'a game or app is open, music off while away' : 'nothing open, music stays on')); }
+      openElsewhere = busy;
+      syncDuck();
+    }).catch(function () { openElsewhere = null; syncDuck(); });
+  }
+  setInterval(function () { if (!document.hasFocus()) { checkOpenElsewhere(); } }, 3000);
   window.addEventListener('blur', function () {
     trace('K.OS Home lost focus');
+    checkOpenElsewhere();
     state.blurAt = Date.now();
     if (state.overlay === 'ingame' || state.overlay === 'picker') { closeOverlay(); }
     if (state.overlay === 'launch') {
