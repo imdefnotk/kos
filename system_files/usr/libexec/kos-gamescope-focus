@@ -49,6 +49,10 @@ STEAM_LAUNCHER_ID = 769
 # (command "steam"): Steam also opens it by itself, and then it took the screen.
 STEAM_ALLOWED = re.compile(r"sign in|giri|guard|login|update|güncelle", re.I)
 STEAM_NEVER = re.compile(r"big picture", re.I)
+# Web apps (Chrome) get this app number: gamescope (Steam turns on its
+# "steam controlled" mode) only offers windows that carry one (29 Nov test:
+# the Netflix and HBO windows were open but never shown).
+KOS_WEBAPP_ID = 7690001
 OPAQUE = 0xFFFFFFFF
 # Dev build (NVIDIA): HDR stays off, Steam keeps switching it on (owner decision
 # 29 Nov: no HDR in the dev build, HDR in the release build). Set by kos-start-session.
@@ -310,6 +314,12 @@ class Focus:
         if attr != last:
             log("Chrome window 0x%x \"%s\": map state %d, override redirect %s, class %d"
                 % (w, title[:40], attr[0], attr[1], attr[2]))
+        if attr[0] == 2 and attr[2] == 1 and not attr[1]:
+            ww, hh = self.scr.size(w)
+            if ww >= 400 and hh >= 300 and not self.scr.numbers(w, "STEAM_GAME"):
+                self.scr.set_number(w, "STEAM_GAME", KOS_WEBAPP_ID)
+                self.scr.flush()
+                log("Chrome window 0x%x \"%s\" tagged as K.OS web app, so gamescope can show it" % (w, title[:40]))
         if attr[0] != 0:
             first = now
         elif now - first > 3 and not attr[1] and attr[2] == 1:
@@ -333,6 +343,10 @@ class Focus:
         if cls == "steam" or cls == "steamwebhelper":
             if STEAM_NEVER.search(title):
                 return self.steam_wanted
+            if title.strip() == "Steam":
+                # Steam's "Verifying installation..." window and its hidden main
+                # window: K.OS shows its own "Başlatılıyor" screen instead (29 Nov test)
+                return False
             # Steam's main window stays hidden (Steam runs in the background).
             # Sign-in, Steam Guard, update and Big Picture windows may show.
             if not STEAM_ALLOWED.search(title) and ww >= 900 and hh >= 500:
