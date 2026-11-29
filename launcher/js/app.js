@@ -1288,20 +1288,22 @@
   }
 
   function powerAction(kind) {
-    if (kind === 'windows' && live.platform === 'linux') { openApp(app('windows')); return; }
     if (live.platform === 'linux') {
       var el = state.focused;
-      var names = { sleep: 'Uyku moduna geçiliyor...', restart: 'Yeniden başlatılıyor...', off: 'Kapatılıyor...' };
+      var names = { sleep: 'Uyku moduna geçiliyor...', restart: 'Yeniden başlatılıyor...', off: 'Kapatılıyor...', windows: 'Windows ile yeniden başlatılıyor...' };
+      var asks = { sleep: 'Uyku modu için tekrar basın.', restart: 'Yeniden başlatmak için tekrar basın.', off: 'Kapatmak için tekrar basın.', windows: 'Windows\'a geçmek için tekrar basın.' };
       // Press twice: the first press only asks
       if (!el || el.dataset.confirm !== kind) {
         if (el) { el.dataset.confirm = kind; }
-        toast(kind === 'sleep' ? 'Uyku modu için tekrar basın.' : (kind === 'restart' ? 'Yeniden başlatmak için tekrar basın.' : 'Kapatmak için tekrar basın.'));
-        setTimeout(function () { if (el) { delete el.dataset.confirm; } }, 4000);
+        toast(asks[kind] || 'Tekrar basın.');
+        setTimeout(function () { if (el) { delete el.dataset.confirm; } }, kind === 'windows' ? 8000 : 4000);
         return;
       }
       delete el.dataset.confirm;
       toast(names[kind] || '');
-      api('/api/power/' + kind, { method: 'POST' }).catch(function () { toast('Olmadı. Tekrar deneyin.'); });
+      api('/api/power/' + kind, { method: 'POST', timeout: 25000 }).then(function (r) {
+        if (!r.ok) { toast(kind === 'windows' ? 'Windows\'a geçilemedi. Hiçbir şey değiştirilmedi.' : 'Olmadı. Tekrar deneyin.'); }
+      }).catch(function () { toast('Olmadı. Tekrar deneyin.'); });
       return;
     }
     var msg = {
@@ -1614,6 +1616,22 @@
     } else if (down) {
       press(k, 'link');
     }
+  }
+
+  // Steam's "Windows'a Geç" tile under gamescope: the shell opens the power
+  // menu here with "Windows'a Geç" chosen, so one more press switches.
+  if (window.kos && window.kos.onOpen) {
+    window.kos.onOpen(function (what) {
+      if (what !== 'windows' || live.platform !== 'linux') { return; }
+      if (state.overlay && state.overlay !== 'power') { closeOverlay(); }
+      openOverlay('power');
+      var el = $('#power [data-action="power:windows"]');
+      if (!el) { return; }
+      setFocus(el);
+      el.dataset.confirm = 'windows';
+      toast('Windows\'a geçmek için A\'ya basın.');
+      setTimeout(function () { delete el.dataset.confirm; }, 8000);
+    });
   }
 
   var shellPad = window.kos && window.kos.onPad && window.kos.onPadLink ? window.kos : null;

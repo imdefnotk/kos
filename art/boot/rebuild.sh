@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Rebuild the K.OS startup video from source.
 # Output: system_files/usr/share/kos/boot/kos-startup.webm (10 s, 3840x2160, 60 fps, VP9 + Opus)
+#         plus kos-startup-1440.webm, a lighter 2560x1440 copy made from it
 # Needs: python3 with numpy, scipy, pillow, skia-python; ffmpeg with libvpx-vp9 and libopus.
 # Run from anywhere:  bash art/boot/rebuild.sh
 set -euo pipefail
@@ -32,4 +33,9 @@ echo "4/4 Add sound"
 ffmpeg -v error -y -i "${OUT}/picture.webm" -i "${HERE}/audio/kos-startup-sound.wav" -map 0:v -map 1:a \
     -c:v copy -c:a libopus -b:a 192k -shortest "${REPO}/system_files/usr/share/kos/boot/kos-startup.webm"
 
-echo "Done: ${REPO}/system_files/usr/share/kos/boot/kos-startup.webm"
+echo "Extra: lighter 1440p copy for screens up to 2560x1440 (K.OS Home intro)"
+ffmpeg -v error -y -i "${REPO}/system_files/usr/share/kos/boot/kos-startup.webm" \
+    -vf scale=2560:1440:flags=lanczos -c:v libvpx-vp9 -crf 26 -b:v 0 -row-mt 1 -cpu-used 3 \
+    -deadline good -g 120 -c:a copy "${REPO}/system_files/usr/share/kos/boot/kos-startup-1440.webm"
+
+echo "Done: ${REPO}/system_files/usr/share/kos/boot/kos-startup.webm (and kos-startup-1440.webm)"

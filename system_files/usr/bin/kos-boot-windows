@@ -4,6 +4,10 @@
 # Restarting from Windows afterwards comes back to K.OS automatically.
 #
 # Test without restarting:   kos-boot-windows --check
+# K.OS Home and the Quick Menu ask "Are you sure?" themselves and call:
+#                            kos-boot-windows --yes   (no window, exit code 1 or 2 on failure)
+# Under gamescope a desktop question window cannot be shown, so the Steam
+# tile hands the question to K.OS Home (its power menu opens on "Windows'a Geç").
 set -uo pipefail
 
 EFIBOOTMGR=/usr/bin/efibootmgr
@@ -29,13 +33,36 @@ case "${LANG:-}" in
         ;;
 esac
 
+YES=0
+[ "${1:-}" = "--yes" ] && YES=1
+
+# gamescope K.OS session: the K.OS focus helper's socket only exists there
+gamescope_session() {
+    [ "${KOS_GAMESCOPE:-}" = "1" ] || [ -S "${XDG_RUNTIME_DIR:-/nonexistent}/kos-focus.sock" ]
+}
+
 show_error() {
+    echo "K.OS error: $1" >&2
+    if [ "${YES}" = 1 ] || gamescope_session; then
+        return 0  # K.OS Home shows the error itself
+    fi
     if command -v kdialog >/dev/null 2>&1; then
         kdialog --title "${T_TITLE}" --error "$1"
     elif command -v zenity >/dev/null 2>&1; then
         zenity --error --title="${T_TITLE}" --text="$1"
     fi
-    echo "K.OS error: $1" >&2
+}
+
+# Steam tile under gamescope: K.OS Home asks instead (one line to its socket)
+ask_home() {
+    local sock="${XDG_RUNTIME_DIR:-/nonexistent}/kos-home.sock"
+    [ -S "${sock}" ] || return 1
+    python3 -c 'import socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.settimeout(3)
+s.connect(sys.argv[1])
+s.sendall(b"windows\n")
+s.close()' "${sock}" 2>/dev/null
 }
 
 ask_confirm() {
@@ -63,11 +90,20 @@ if [ "${1:-}" = "--check" ]; then
     exit 0
 fi
 
-ask_confirm || exit 0
+if [ "${YES}" != 1 ]; then
+    if gamescope_session; then
+        if ask_home; then
+            exit 0
+        fi
+        echo "K.OS Home did not answer, nothing was changed." >&2
+        exit 1
+    fi
+    ask_confirm || exit 0
+fi
 
 if ! pkexec /usr/libexec/kos-bootnext-windows >/dev/null; then
     show_error "${T_FAILED}"
-    exit 1
+    exit 2
 fi
 
 systemctl reboot

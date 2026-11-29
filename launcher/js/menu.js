@@ -88,6 +88,8 @@
     } catch (e) { /* default red */ }
   }
 
+  var winFailed = false; // last "Windows'a Geç" did not work (shown on its card)
+
   function api(path, body) {
     var opts = { cache: 'no-store', headers: {} };
     if (body !== undefined) {
@@ -232,7 +234,11 @@
     } else if (panel === 'power') {
       list.push({ icon: 'moon', k: 'Güç', t: 'Uyku Modu', s: 'Kumandayla uyandır', confirm: 'sleep', run: function () { close(); api('/api/power/sleep', {}); } });
       list.push({ icon: 'restart', k: 'Güç', t: 'Yeniden Başlat', s: 'K.OS yeniden açılır', confirm: 'restart', run: function () { api('/api/power/restart', {}); } });
-      list.push({ icon: 'swap', k: 'Güç', t: 'Windows\'a Geç', s: 'Valorant, LoL ve daha fazlası', run: function () { close(); api('/api/power/windows', {}); } });
+      list.push({ icon: 'swap', k: 'Güç', t: 'Windows\'a Geç', s: winFailed ? 'Windows\'a geçilemedi. Hiçbir şey değiştirilmedi.' : 'Valorant, LoL ve daha fazlası', confirm: 'windows',
+        run: function () {
+          winFailed = false;
+          api('/api/power/windows', {}).then(function (r) { if (!r.ok) { winFailed = true; render(); } }).catch(function () { winFailed = true; render(); });
+        } });
       list.push({ icon: 'power', k: 'Güç', t: 'Kapat', s: 'Konsolu tamamen kapatır', confirm: 'off', run: function () { api('/api/power/off', {}); } });
     }
     return list;

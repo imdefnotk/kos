@@ -42,6 +42,7 @@ systemctl reboot
 | `system_files/usr/share/kos/artwork/` | K.OS tile pictures (made by `art/make_tile_art.py`) |
 | `launcher/` | The K.OS Home screens and helper. See `launcher/README.md` |
 | `system_files/usr/share/kos/boot/kos-startup.webm` | The K.OS startup video (10 s, 4K). Plays when K.OS Home first opens after power on (and as Steam's startup movie) |
+| `system_files/usr/share/kos/boot/kos-startup-1440.webm` | Lighter 1440p copy of the startup video, played by K.OS Home on screens up to 2560x1440 (made by `art/boot/rebuild.sh`) |
 | `system_files/usr/libexec/kos-startup-movie` | Installs the startup video into each user's Steam (never replaces a user's own) |
 | `art/boot/` | Source for the startup video: picture and sound scripts, fonts, sound master. See `art/boot/README.md` |
 | `art/operator/` | The Operator mascot artwork at every step (original, expanded, cut out, 4K). See `art/operator/README.md` |

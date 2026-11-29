@@ -5,6 +5,8 @@
 //   onPad(callback)       controller from kos-input: called with (button, down),
 //                         button is A B X Y LB RB LT RT VIEW MENU LS RS UP DOWN LEFT RIGHT,
 //                         or with (null, false) when every button must count as up
+//   onOpen(callback)      the shell asks K.OS Home to open something: 'windows'
+//                         (power menu with "Windows'a Geç" chosen, from the Steam tile)
 //   onPadLink(callback)   called with (linked, controllers): linked = kos-input
 //                         sends the controller, so the page must not read it itself
 'use strict';
@@ -20,6 +22,9 @@ contextBridge.exposeInMainWorld('kos', {
   onPad: (cb) => {
     ipcRenderer.on('kos-pad', (e, name, down) => cb(String(name), !!down));
     ipcRenderer.on('kos-pad-reset', () => cb(null, false));
+  },
+  onOpen: (cb) => {
+    ipcRenderer.on('kos-open', (e, what) => cb(String(what)));
   },
   onPadLink: (cb) => {
     ipcRenderer.on('kos-pad-link', (e, linked, pads) => cb(!!linked, Number(pads) || 0));

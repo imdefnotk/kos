@@ -1164,8 +1164,24 @@ def take_screenshot(delay=0.8):
 def power_action(kind):
     if IS_WINDOWS:
         return False
+    if kind == "windows":
+        # K.OS Home or the Quick Menu already asked "Are you sure?" (--yes: no
+        # question window, which gamescope could not show). Waits for the answer
+        # so K.OS Home can say when it did not work.
+        try:
+            r = subprocess.run(["/usr/bin/kos-boot-windows", "--yes"], stdin=subprocess.DEVNULL,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=20)
+        except (OSError, subprocess.SubprocessError) as e:
+            log.warning("switch to Windows failed: %s", e)
+            return False
+        if r.returncode != 0:
+            log.warning("switch to Windows failed (exit %d): %s", r.returncode,
+                        r.stderr.decode("utf-8", "replace").strip()[:300])
+            return False
+        log.info("switch to Windows: Windows is the next start, restarting")
+        return True
     cmd = {"sleep": ["systemctl", "suspend"], "restart": ["systemctl", "reboot"],
-           "off": ["systemctl", "poweroff"], "windows": ["/usr/bin/kos-boot-windows"]}.get(kind)
+           "off": ["systemctl", "poweroff"]}.get(kind)
     if not cmd:
         return False
     run_detached(cmd)

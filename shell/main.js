@@ -19,6 +19,8 @@
 //   from kos-input:  menu  (Xbox button tap: open or close the Quick Menu)
 //                    home  (Xbox button hold: K.OS Home)
 //                    close (close the Quick Menu)
+//   from kos-boot-windows (Steam tile under gamescope):
+//                    windows (K.OS Home in front, power menu on "Windows'a Geç")
 //                    pad <BUTTON> <1|0> (a controller button down or up, sent
 //                    only while K.OS Home or the Quick Menu is in front)
 //                    pads <count> (number of connected controllers)
@@ -48,6 +50,7 @@ function argValue(name, fallback) {
 
 const HOME_URL = argValue('kos-url', 'http://127.0.0.1:47800/');
 const INTRO_VIDEO = '/usr/share/kos/boot/kos-startup.webm';
+const INTRO_VIDEO_LIGHT = '/usr/share/kos/boot/kos-startup-1440.webm';
 const WANT_INTRO = process.argv.includes('--kos-intro') && fs.existsSync(INTRO_VIDEO);
 const DEV = process.env.KOS_DEV === '1';
 // gamescope test session (see /usr/libexec/kos-gamescope-focus): no KWin there.
@@ -286,7 +289,22 @@ function createWindow() {
     // gamescope: wait until K.OS Home is really on screen and the monitor has
     // switched modes, or the first seconds play on a black screen (29 Nov test).
     // 1.5 s left a visible black gap; 0.5 s after K.OS Home is on screen.
-    win.loadFile(path.join(__dirname, 'intro.html'), GAMESCOPE ? { query: { wait: '500' } } : undefined);
+    // Screens up to 2560x1440 get the lighter 1440p copy of the intro (29 Nov:
+    // the 4K copy lost its first second under gamescope, likely too heavy to
+    // decode in time). 4K screens keep the 4K original.
+    const query = {};
+    if (GAMESCOPE) { query.wait = '500'; }
+    try {
+      const d = screen.getPrimaryDisplay();
+      const tall = Math.round(d.size.height * (d.scaleFactor || 1));
+      if (tall <= 1440 && fs.existsSync(INTRO_VIDEO_LIGHT)) { query.video = 'light'; }
+      console.log('K.OS intro: screen ' + Math.round(d.size.width * (d.scaleFactor || 1)) + 'x' + tall + ', ' + (query.video ? '1440p copy' : '4K original'));
+    } catch (e) { /* the 4K original */ }
+    win.webContents.on('console-message', (e, level, message) => {
+      const m = String((e && e.message) || message || '');
+      if (m.startsWith('K.OS intro:')) { console.log(m); }
+    });
+    win.loadFile(path.join(__dirname, 'intro.html'), Object.keys(query).length ? { query } : undefined);
     setTimeout(finishIntro, INTRO_MAX_MS);
   } else {
     showWaiting();
@@ -642,6 +660,10 @@ function handleLink(line) {
   else if (cmd === 'home') { goHome(); }
   else if (cmd === 'close') { hideMenu(true); }
   else if (cmd === 'steam') { steamMenuAt = Date.now(); }
+  else if (cmd === 'windows') {
+    goHome();
+    setTimeout(() => { if (alive(win)) { win.webContents.send('kos-open', 'windows'); } }, 400);
+  }
   else if (cmd.startsWith('pad ')) {
     const m = /^pad ([A-Z]{1,5}) ([01])$/.exec(cmd);
     if (m) { routePad(m[1], m[2] === '1'); }

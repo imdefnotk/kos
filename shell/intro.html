@@ -18,14 +18,28 @@
   function done() {
     if (finished) { return; }
     finished = true;
+    try { report('finished'); } catch (e) { /* not ready */ }
     if (window.kos) { window.kos.introDone(); }
   }
   var v = document.getElementById('v');
+  var params = new URLSearchParams(location.search);
+  var loadedAt = Date.now();
+  // Lighter 1440p copy for screens up to 2560x1440 (chosen by the shell)
+  if (params.get('video') === 'light') { v.src = 'file:///usr/share/kos/boot/kos-startup-1440.webm'; }
+  // Written to the session log (kos-diag), to see whether frames were lost
+  function report(what) {
+    var q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null;
+    console.log('K.OS intro: ' + what + ' after ' + (Date.now() - loadedAt) + ' ms, video at ' + v.currentTime.toFixed(2) + ' s' +
+      (q ? ', frames shown ' + q.totalVideoFrames + ', dropped ' + q.droppedVideoFrames : '') + ', file ' + (params.get('video') === 'light' ? '1440p' : '4K'));
+  }
+  v.addEventListener('playing', function () { report('playing'); }, { once: true });
   v.addEventListener('ended', done);
   v.addEventListener('error', done);
   function start() {
     if (start.called) { return; }
     start.called = true;
+    report('start (ready state ' + v.readyState + ')');
+    setTimeout(function () { report('1 s after start'); }, 1000);
     shownAt = Date.now();
     var p = v.play();
     if (p && p.catch) { p.catch(done); }
@@ -33,7 +47,7 @@
   // ?wait=ms (gamescope test session): start once the window has focus (it is
   // on screen then) plus that many milliseconds for the monitor. Never waits
   // more than 4 seconds. Without it the video starts right away, as before.
-  var wait = parseInt(new URLSearchParams(location.search).get('wait') || '0', 10);
+  var wait = parseInt(params.get('wait') || '0', 10);
   if (!wait) {
     start();
   } else {
