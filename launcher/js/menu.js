@@ -324,9 +324,18 @@
 
   /* ---------- Data ---------- */
 
+  // Round 13a: for 1.5 s after a volume change the refreshed value is ignored
+  // (the console may not report the new one yet), and only one volume request
+  // runs at a time with the newest value, so the bar never jumps back.
+  var volumeAt = 0;
+  var volumeBusy = false;
+  var volumeNext = null;
   function refresh() {
     return api('/api/quick').then(function (q) {
-      if (q && q.ok) { st.q = q; }
+      if (q && q.ok) {
+        if (Date.now() - volumeAt < 1500 && st.q && st.q.sound && q.sound) { q.sound.volume = st.q.sound.volume; }
+        st.q = q;
+      }
       if (!st.adjusting) { render(); }
     }).catch(function () { render(); });
   }
@@ -337,22 +346,46 @@
     soonTimer = setTimeout(refresh, 250);
   }
 
+  function sendVolume() {
+    if (volumeBusy || volumeNext === null) { return; }
+    var v = volumeNext;
+    volumeNext = null;
+    volumeBusy = true;
+    api('/api/sound', { volume: v }).catch(function () {}).then(function () {
+      volumeBusy = false;
+      sendVolume();
+    });
+  }
+
   function setVolume(delta) {
     var snd = st.q && st.q.sound;
     if (!snd) { return; }
     var v = Math.max(0, Math.min(1, Math.round(((snd.volume || 0) + delta) * 100) / 100));
     snd.volume = v;
+    volumeAt = Date.now();
     render();
-    api('/api/sound', { volume: v }).catch(function () {});
+    volumeNext = v;
+    sendVolume();
   }
 
   /* ---------- Input ---------- */
 
   function setPanel(i) {
-    st.bar = (i + BAR.length) % BAR.length;
+    // No wrap-around (round 13a): the ends of the bar bump instead
+    st.bar = Math.max(0, Math.min(BAR.length - 1, i));
     st.panel = BAR[st.bar].id;
     st.card = 0;
     st.confirm = null;
+  }
+
+  function pressFx() {
+    // after the redraw that follows the press (render() rebuilds the cards)
+    setTimeout(function () {
+      var el = $('.focused');
+      if (!el) { return; }
+      el.classList.add('k-press');
+      setTimeout(function () { el.classList.remove('k-press'); }, 180);
+    }, 0);
   }
 
   function activate() {
@@ -368,6 +401,7 @@
     var c = current[st.card];
     if (!c) { return; }
     sfx('select');
+    pressFx();
     if (c.slider) { st.adjusting = !st.adjusting; render(); if (!st.adjusting) { refreshSoon(); } return; }
     if (!c.run) { return; }
     if (c.confirm && st.confirm !== c.confirm) { st.confirm = c.confirm; render(); return; }
@@ -393,8 +427,28 @@
       else if (dir === 'right') { setPanel(st.bar + 1); }
       else if (dir === 'up') { st.row = 'cards'; }
     }
-    if (st.row + st.card + ':' + st.bar !== before) { sfx(st.row === 'bar' && (dir === 'left' || dir === 'right') ? 'tab' : 'move'); }
+    var moved = st.row + st.card + ':' + st.bar !== before;
+    if (moved) { sfx(st.row === 'bar' && (dir === 'left' || dir === 'right') ? 'tab' : 'move'); }
     render();
+    if (!moved) { bump(dir); }
+  }
+
+  // End of a row (round 13a): the chosen item nudges toward the press and
+  // springs back, with one soft low tick (same as K.OS Home)
+  function bump(dir) {
+    var el = $('.focused');
+    if (!el) { return; }
+    el.classList.add('k-bump-' + dir);
+    setTimeout(function () { el.classList.remove('k-bump-' + dir); }, 260);
+    sfx('edge');
+  }
+  function shoulder(step) {
+    var before = st.bar;
+    setPanel(st.bar + step);
+    st.row = 'bar';
+    if (st.bar !== before) { sfx('tab'); }
+    render();
+    if (st.bar === before) { bump(step < 0 ? 'left' : 'right'); }
   }
 
   function back() {
@@ -407,8 +461,8 @@
     if (what === 'left' || what === 'right' || what === 'up' || what === 'down') { move(what); }
     else if (what === 'select') { activate(); }
     else if (what === 'back') { back(); }
-    else if (what === 'prev') { sfx('tab'); setPanel(st.bar - 1); st.row = 'bar'; render(); }
-    else if (what === 'next') { sfx('tab'); setPanel(st.bar + 1); st.row = 'bar'; render(); }
+    else if (what === 'prev') { shoulder(-1); }
+    else if (what === 'next') { shoulder(1); }
     else { return false; }
     return true;
   }
@@ -429,11 +483,13 @@
   var padDown = {};
   var padRepeat = { dir: null, timer: null };
   function stopRepeat() { clearTimeout(padRepeat.timer); padRepeat.timer = null; padRepeat.dir = null; }
+  // Same repeat feel as K.OS Home (round 13a): 400 ms, then 120 ms, 70 ms after 1 s
   function repeat(dir, wait) {
+    if (wait === 400) { padRepeat.since = performance.now(); }
     padRepeat.timer = setTimeout(function () {
       if (padRepeat.dir !== dir || !padDown[dir]) { return; }
       act(dir);
-      repeat(dir, 110);
+      repeat(dir, performance.now() - padRepeat.since > 1000 ? 70 : 120);
     }, wait);
   }
   if (shell && shell.onPad) {
@@ -444,7 +500,7 @@
       padDown[what] = down;
       if (!st.open) { return; }
       if (what === 'left' || what === 'right' || what === 'up' || what === 'down') {
-        if (down) { stopRepeat(); padRepeat.dir = what; act(what); repeat(what, 380); }
+        if (down) { stopRepeat(); padRepeat.dir = what; act(what); repeat(what, 400); }
         else if (padRepeat.dir === what) { stopRepeat(); }
       } else if (down) {
         act(what);
@@ -485,6 +541,16 @@
     st.open = false;
     stage.classList.remove('shown');
     clearInterval(st.timer);
+    // Round 13a: get ready for the next open while hidden (start state drawn,
+    // data refreshed every 6 s), so opening never shows the old state first
+    st.panel = 'app';
+    st.bar = 1;
+    st.row = 'cards';
+    st.card = 0;
+    st.adjusting = false;
+    st.confirm = null;
+    render();
+    st.timer = setInterval(function () { if (!st.open) { refresh(); } }, 6000);
   }
 
   fit();

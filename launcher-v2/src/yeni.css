@@ -142,7 +142,11 @@
 
 /* ---------- Home: cinematic background ---------- */
 .screen-home .world-art { left: 30%; }
-.screen-home .world-art.is-visible > .art { animation: k-drift 26s ease-in-out infinite alternate; }
+/* Round 13a: the drift runs on every loaded picture all the time (it used to
+   restart from the beginning whenever a picture became active, so the old one
+   jumped while fading out) and pauses while the player presses buttons. */
+.screen-home .world-art > .art { animation: k-drift 26s ease-in-out infinite alternate; }
+.k-input .screen-home .world-art > .art { animation-play-state: paused; }
 .screen-home .world-vignette {
   background:
     linear-gradient(90deg, var(--k-base) 0%, var(--k-base) 30%, color-mix(in srgb, var(--k-base) 86%, transparent) 42%, color-mix(in srgb, var(--k-base) 35%, transparent) 62%, color-mix(in srgb, var(--k-base) 5%, transparent) 80%, color-mix(in srgb, var(--k-base) 25%, transparent) 100%),
@@ -166,7 +170,7 @@
 .screen-home .footer-status { display: none; }
 .screen-home .hint-bar { justify-content: flex-end; }
 @media (prefers-reduced-motion: reduce) {
-  .screen-home .world-art.is-visible > .art, .logo > .k-core > i { animation: none; }
+  .screen-home .world-art > .art, .logo > .k-core > i { animation: none; }
 }
 
 /* ---------- Home: hero ---------- */
@@ -548,3 +552,104 @@
   font-size: 1.5rem;
   white-space: nowrap;
 }
+
+/* ================= Round 13a: controller feel =================
+   One motion language: every focus change uses the same timing and curve. */
+:root {
+  --k-move: 170ms;
+  --k-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Background crossfade without the dark dip: the new picture is fully opaque
+   and fades in ON TOP of the old one, which stays until the new one is in.
+   The old 80 percent strength is now a thin layer of the base color. */
+.world-art { transition: opacity 0s linear 360ms; }
+.world-art.is-visible { opacity: 1; transition: opacity 340ms ease; }
+.world-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--k-base);
+  opacity: 0.2;
+  pointer-events: none;
+}
+.world[data-art="none"] .world-art { transition: opacity 300ms ease; }
+
+/* Focus ring, glow and size change together (the ring used to snap at once
+   while the tile grew over 240 ms). */
+.k-primary, .k-circle, .k-tile, .k-dock-app, .k-pill {
+  outline: 0.2rem solid transparent;
+  outline-offset: 0.3rem;
+  transition:
+    outline-color var(--k-move) var(--k-ease),
+    box-shadow var(--k-move) var(--k-ease),
+    scale var(--k-move) var(--k-ease),
+    translate var(--k-move) var(--k-ease),
+    opacity var(--k-move) var(--k-ease),
+    background-color var(--k-move) var(--k-ease);
+}
+
+/* Game rail: every tile keeps its own fixed slot, the chosen one grows with
+   "scale" only (from its bottom middle), so the tiles next to it never slide
+   and the browser does not redo the layout on every press. */
+.k-games { gap: 2.4rem; padding: 0 1.4rem; }
+.k-tile { width: 8.9rem; height: 11.9rem; transform-origin: 50% 100%; }
+.k-tile.is-selected {
+  width: 8.9rem;
+  height: 11.9rem;
+  border-radius: 1.3rem;
+  border: 0.1rem solid transparent;
+  scale: 1.315;
+}
+/* The ring is drawn on the grown tile: keep its thickness the same on screen */
+.k-tile.is-selected:focus { outline-width: 0.152rem; outline-offset: 0.23rem; }
+
+/* App dock: same idea, the chosen app lifts and grows without pushing the
+   others away. */
+.k-dock { gap: 2rem; }
+.k-dock-app,
+.k-dock-app.is-selected { width: 5.9rem; height: 5.9rem; margin-top: 0; border-radius: 1.7rem; }
+.k-dock-app.is-selected { scale: 1.373; translate: 0 -1.6rem; }
+.k-dock-app.is-selected:focus { outline-width: 0.146rem; outline-offset: 0.22rem; }
+.k-dock-app.is-selected .app-mark { font-size: 2.7rem; }
+.k-dock-app.is-selected .app-mark .icon { width: 2.6rem; height: 2.6rem; }
+.k-app-hbo.is-selected .app-mark { font-size: 1.6rem; }
+
+/* Hero text: a shorter, calmer entrance (it now plays only for single steps) */
+@keyframes k-hero-in { from { opacity: 0; transform: translateY(0.8rem); } to { opacity: 1; transform: none; } }
+.k-hero { animation: k-hero-in 240ms var(--k-ease) both; }
+
+/* End of a row: a small nudge toward the press, then back (uses "transform",
+   which adds to scale and translate above) */
+@keyframes k-bump-x { 0%, 100% { transform: none; } 40% { transform: translateX(var(--k-bump)); } }
+@keyframes k-bump-y { 0%, 100% { transform: none; } 40% { transform: translateY(var(--k-bump)); } }
+.k-bump-LEFT { --k-bump: -0.5rem; animation: k-bump-x 240ms var(--k-ease); }
+.k-bump-RIGHT { --k-bump: 0.5rem; animation: k-bump-x 240ms var(--k-ease); }
+.k-bump-UP { --k-bump: -0.5rem; animation: k-bump-y 240ms var(--k-ease); }
+.k-bump-DOWN { --k-bump: 0.5rem; animation: k-bump-y 240ms var(--k-ease); }
+
+/* A press you can see: a short dip while the button acts */
+@keyframes k-press { 0% { transform: none; } 35% { transform: scale(0.95); filter: brightness(1.15); } 100% { transform: none; } }
+.k-press { animation: k-press 170ms var(--k-ease); }
+
+@media (prefers-reduced-motion: reduce) {
+  .k-bump-LEFT, .k-bump-RIGHT, .k-bump-UP, .k-bump-DOWN, .k-press { animation: none; }
+}
+
+/* Developer overlay (developer mode only) */
+.k-dev {
+  position: fixed;
+  left: 1.2rem;
+  top: 1.2rem;
+  z-index: 1000;
+  display: flex;
+  gap: 1.2rem;
+  padding: 0.6rem 1rem;
+  border-radius: 0.8rem;
+  background: rgba(0, 0, 0, 0.82);
+  color: #f4f4f5;
+  font: 500 1.1rem/1.2 "Inter", sans-serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.k-dev b { color: #e5322d; letter-spacing: 0.1rem; }

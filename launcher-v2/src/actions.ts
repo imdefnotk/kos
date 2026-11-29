@@ -59,7 +59,28 @@ export function power(action: "sleep" | "restart" | "off" | "windows") {
 }
 
 // percent 0 to 100 (the helper takes 0 to 1)
-export function setVolume(percent: number) {
+// Volume (round 13a): only one request at a time and only the newest value.
+// Fast presses used to send one request each; they could finish out of order
+// and leave the console at a different volume than the bar showed.
+let volumeBusy = false;
+let volumeNext: number | null = null;
+export async function setVolume(percent: number): Promise<Result> {
+  volumeNext = Math.max(0, Math.min(100, percent));
+  if (volumeBusy) return { ok: true };
+  volumeBusy = true;
+  let result: Result = { ok: true };
+  try {
+    while (volumeNext !== null) {
+      const value = volumeNext;
+      volumeNext = null;
+      result = await post("/api/sound", { volume: value / 100 });
+    }
+  } finally {
+    volumeBusy = false;
+  }
+  return result;
+}
+export function setVolumeOnce(percent: number) {
   return post("/api/sound", { volume: Math.max(0, Math.min(100, percent)) / 100 });
 }
 

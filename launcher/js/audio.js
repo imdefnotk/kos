@@ -258,7 +258,14 @@
     },
     ui: function (kind) {
       if (!uiOn) { return; }
-      if (!ctx || ctx.state !== 'running') { return; }
+      if (!ctx) { return; }
+      // Asleep: wake up first, then play, so the press still makes its sound (round 13a)
+      if (ctx.state === 'suspended') {
+        var self = this;
+        ctx.resume().then(function () { if (ctx.state === 'running') { self.ui(kind); } }, function () {});
+        return;
+      }
+      if (ctx.state !== 'running') { return; }
       if (kind === 'tab') { kind = 'move'; }
       if (kind === 'launch' || kind === 'menu-open') { kind = 'open'; }
       if (kind === 'toggle-on' || kind === 'toggle-off' || kind === 'notify') { kind = 'select'; }
@@ -268,7 +275,8 @@
         move: [[root + 36, 0, 0.05, 0.06]],
         select: [[root + 31, 0, 0.09, 0.07], [root + 36, 0.06, 0.12, 0.07]],
         back: [[root + 36, 0, 0.08, 0.06], [root + 31, 0.05, 0.12, 0.06]],
-        open: [[root + 24, 0, 0.3, 0.06], [root + 31, 0.07, 0.3, 0.05], [root + 36, 0.14, 0.4, 0.05]]
+        open: [[root + 24, 0, 0.3, 0.06], [root + 31, 0.07, 0.3, 0.05], [root + 36, 0.14, 0.4, 0.05]],
+        edge: [[root + 24, 0, 0.05, 0.035]]
       }[kind];
       if (!spec) { return; }
       spec.forEach(function (n) {

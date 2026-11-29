@@ -66,6 +66,23 @@ const padButtons: PadButton[] = [
   "RIGHT",
 ];
 const directions = new Set<PadButton>(["UP", "DOWN", "LEFT", "RIGHT"]);
+// One repeat feel for all of K.OS (round 13a, the same numbers are in Klasik's
+// js/app.js and js/menu.js): first repeat after 400 ms, then every 120 ms,
+// and every 70 ms once a direction has been held for more than 1 s.
+export const REPEAT_FIRST_MS = 400;
+export const REPEAT_MS = 120;
+export const REPEAT_FAST_MS = 70;
+export const REPEAT_FAST_AFTER_MS = 1000;
+export function repeatGap(heldFor: number) {
+  return heldFor > REPEAT_FAST_AFTER_MS ? REPEAT_FAST_MS : REPEAT_MS;
+}
+// Something that wants to know about every controller press (sound wake-up,
+// the developer overlay, the idle timer)
+const pressWatchers = new Set<(button: PadButton) => void>();
+export function watchPresses(watcher: (button: PadButton) => void) {
+  pressWatchers.add(watcher);
+  return () => pressWatchers.delete(watcher);
+}
 const listeners = new Set<(action: InputAction) => void>();
 const linkListeners = new Set<(linked: boolean, count: number) => void>();
 let stopInput: (() => void) | undefined;
@@ -100,7 +117,7 @@ function startInput() {
   let externalLinked = false;
   let frame = 0;
   let browserCount = 0;
-  const held = new Map<string, { button: PadButton; next: number }>();
+  const held = new Map<string, { button: PadButton; next: number; since: number }>();
   const keyboardHeld = new Map<string, PadButton>();
   const updateLink = (linked: boolean, count: number) => {
     if (linkState.linked === linked && linkState.count === count) return;
@@ -118,7 +135,8 @@ function startInput() {
       return;
     }
     if (held.has(key)) return;
-    held.set(key, { button, next: now + 350 });
+    held.set(key, { button, next: now + REPEAT_FIRST_MS, since: now });
+    for (const watcher of pressWatchers) watcher(button);
     emit(button);
   };
   const keydown = (event: KeyboardEvent) => {
@@ -200,7 +218,7 @@ function startInput() {
     }
     for (const value of held.values()) {
       if (directions.has(value.button) && now >= value.next) {
-        value.next = now + 130;
+        value.next = now + repeatGap(now - value.since);
         emit(value.button);
       }
     }

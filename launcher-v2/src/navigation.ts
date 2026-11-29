@@ -1,8 +1,36 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { subscribeInput, type InputAction } from "./input";
+import { subscribeInput, watchPresses, type InputAction } from "./input";
 import { playSound, type SoundName } from "./sound";
 
 const focusMemory = new Map<string, string>();
+// While the player is pressing buttons, <html> gets the class "k-input" (round
+// 13a). The slow background drift pauses then, so the graphics card has more
+// time for the moving focus. It comes back 1.2 s after the last press.
+let inputTimer = 0;
+watchPresses(() => {
+  document.documentElement.classList.add("k-input");
+  window.clearTimeout(inputTimer);
+  inputTimer = window.setTimeout(() => document.documentElement.classList.remove("k-input"), 1200);
+});
+// End of a row or list (round 13a): the focused item nudges toward the press
+// and springs back, with one soft low tick, so the press never feels lost.
+export function bump(element: Element | null, direction: "UP" | "DOWN" | "LEFT" | "RIGHT") {
+  if (!(element instanceof HTMLElement)) return;
+  element.classList.remove("k-bump-UP", "k-bump-DOWN", "k-bump-LEFT", "k-bump-RIGHT");
+  void element.offsetWidth; // restart the animation on quick repeats
+  element.classList.add(`k-bump-${direction}`);
+  window.setTimeout(() => element.classList.remove(`k-bump-${direction}`), 260);
+  playSound("edge");
+}
+let lastOnce = { id: "", at: 0 };
+// A press you can see (round 13a): the button dips for a moment while it acts
+export function pressed(element: Element | null) {
+  if (!(element instanceof HTMLElement)) return;
+  element.classList.remove("k-press");
+  void element.offsetWidth;
+  element.classList.add("k-press");
+  window.setTimeout(() => element.classList.remove("k-press"), 180);
+}
 export function rememberFocus(scope: string, id: string) {
   focusMemory.set(scope, id);
 }
@@ -36,6 +64,7 @@ export function moveFocus(scope: string, direction: "UP" | "DOWN" | "LEFT" | "RI
   const explicit = current.getAttribute(`data-${direction.toLowerCase()}`);
   if (explicit) {
     if (explicit !== "#" && focusId(scope, explicit)) playSound("move");
+    else bump(current, direction);
     return;
   }
   const rect = current.getBoundingClientRect();
@@ -65,7 +94,7 @@ export function moveFocus(scope: string, direction: "UP" | "DOWN" | "LEFT" | "RI
   if (best) {
     best.focus({ preventScroll: true });
     playSound("move");
-  }
+  } else bump(current, direction);
 }
 
 export function useNavigation(
@@ -95,6 +124,14 @@ export function useNavigation(
             active?.closest("[data-scope]")?.getAttribute("data-scope") === currentScope &&
             active.hasAttribute("data-focus")
           ) {
+            // data-once (launch a game, open an app): a second A within 1.5 s
+            // is ignored, so a double press never starts something twice
+            if (active.hasAttribute("data-once")) {
+              const now = performance.now();
+              if (lastOnce.id === active.id && now - lastOnce.at < 1500) return;
+              lastOnce = { id: active.id, at: now };
+            }
+            pressed(active);
             // data-sound on a button: its own sound ("none": the click plays it)
             const own = active.getAttribute("data-sound");
             if (own !== "none") playSound((own as SoundName | null) ?? "select");

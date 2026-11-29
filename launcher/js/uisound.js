@@ -10,7 +10,8 @@
                                  toggle-off, menu-open, menu-close, notify,
                                  error, launch (mapped to the four tones)
   window.KOSUiSound.setOn(bool)  turns all UI sounds on or off
-  window.KOSUiSound.wake()       call on a button press
+  window.KOSUiSound.wake()       call on a button press (controller presses
+                                 do it through window.kos.onPad below)
 */
 (function () {
   'use strict';
@@ -20,7 +21,8 @@
     move: 'move', tab: 'move',
     select: 'select', 'toggle-on': 'select', 'toggle-off': 'select', notify: 'select',
     back: 'back', error: 'back', 'menu-close': 'back',
-    launch: 'open', 'menu-open': 'open'
+    launch: 'open', 'menu-open': 'open',
+    edge: 'edge'
   };
 
   var ctx = null;
@@ -60,14 +62,27 @@
     if (!on) { return true; }
     var kind = KIND[name];
     if (!kind || !setup()) { return false; }
-    if (ctx.state === 'suspended') { ctx.resume().catch(function () {}); }
+    // Asleep (after a long pause, or the first press came from the controller,
+    // which is not a key press for the browser): wake up first, then play, so
+    // the first sound is never lost (round 13a)
+    if (ctx.state === 'suspended') {
+      ctx.resume().then(function () { tones(kind); }, function () {});
+      return true;
+    }
+    tones(kind);
+    return true;
+  }
+
+  function tones(kind) {
     var r = root();
     var t = ctx.currentTime;
     var spec = {
       move: [[r + 36, 0, 0.05, 0.06]],
       select: [[r + 31, 0, 0.09, 0.07], [r + 36, 0.06, 0.12, 0.07]],
       back: [[r + 36, 0, 0.08, 0.06], [r + 31, 0.05, 0.12, 0.06]],
-      open: [[r + 24, 0, 0.3, 0.06], [r + 31, 0.07, 0.3, 0.05], [r + 36, 0.14, 0.4, 0.05]]
+      open: [[r + 24, 0, 0.3, 0.06], [r + 31, 0.07, 0.3, 0.05], [r + 36, 0.14, 0.4, 0.05]],
+      // End of a row: one soft low tick (round 13a)
+      edge: [[r + 24, 0, 0.05, 0.035]]
     }[kind];
     spec.forEach(function (n) {
       var o = ctx.createOscillator();
@@ -82,7 +97,6 @@
       o.start(t + n[1]);
       o.stop(t + n[1] + n[2] + 0.05);
     });
-    return true;
   }
 
   window.KOSUiSound = {

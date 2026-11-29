@@ -72,7 +72,7 @@ test("keyboard, Gamepad API and the K.OS bridge share debounced actions", () => 
     assert.equal(key("keydown", "ArrowRight").defaultPrevented, true);
     key("keydown", "ArrowRight", true);
     assert.deepEqual(actions, ["RIGHT"]);
-    tick(349);
+    tick(399);
     assert.deepEqual(actions, ["RIGHT"]);
     tick(1);
     assert.deepEqual(actions, ["RIGHT", "RIGHT"]);
@@ -138,7 +138,7 @@ test("keyboard, Gamepad API and the K.OS bridge share debounced actions", () => 
     onPad("A", false);
     assert.equal(actions.length, countBeforeOverride + 2);
     onPad("LEFT", true);
-    tick(350);
+    tick(400);
     assert.deepEqual(actions.slice(-2), ["LEFT", "LEFT"]);
     onPad("LEFT", false);
     onLink(false, 0);

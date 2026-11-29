@@ -245,10 +245,18 @@
       var sig = lib.games.map(function (g) { return g.appid + ':' + g.lastPlayed + ':' + g.updating; }).join(',');
       if (sig === live.sig || state.overlay) { return; }
       var wasHome = state.screen === 'home';
+      // Round 13a: stay on the same game (or app) after the new order, not on
+      // whatever now sits in the first slot
+      var f = state.focused;
+      var keep = f && f.dataset && f.dataset.home !== undefined ? D.home[+f.dataset.home] : null;
       applyLibrary(lib);
       renderHome();
       renderGames();
-      if (wasHome) { setFocus($('#homeRow .tile')); }
+      if (wasHome) {
+        var at = keep ? D.home.indexOf(keep) : -1;
+        setFocus((at >= 0 && $('#homeRow .tile[data-home="' + at + '"]')) || $('#homeRow .tile'));
+        if (at >= 0) { renderHero(at); }
+      }
     }).catch(function () { refreshing = false; });
   }
 
@@ -997,9 +1005,32 @@
     updateHints();
   }
 
+  // Round 13a: things the player can see and hear at the end of a row, and on
+  // every A press (same as Yeni)
+  function bump(el, dir) {
+    if (!el) { return; }
+    el.classList.remove('k-bump-up', 'k-bump-down', 'k-bump-left', 'k-bump-right');
+    void el.offsetWidth;
+    el.classList.add('k-bump-' + dir);
+    setTimeout(function () { el.classList.remove('k-bump-' + dir); }, 260);
+    sfx('edge');
+  }
+  function pressFx(el) {
+    if (!el) { return; }
+    el.classList.remove('k-press');
+    void el.offsetWidth;
+    el.classList.add('k-press');
+    setTimeout(function () { el.classList.remove('k-press'); }, 180);
+  }
+
   function switchTab(step) {
     var i = TABS.indexOf(state.screen);
-    var next = TABS[(i + step + TABS.length) % TABS.length];
+    // No wrap-around (round 13a): at the first or last tab, a bump instead
+    if (i + step < 0 || i + step >= TABS.length) {
+      bump($('.tab.active') || $('.tab[data-tab="' + state.screen + '"]'), step < 0 ? 'left' : 'right');
+      return;
+    }
+    var next = TABS[i + step];
     showScreen(next);
     focusFirstIn(next);
     sfx('tab');
@@ -1129,7 +1160,10 @@
         bestScore = score; best = el; bestInLine = inLine;
       }
     });
-    if (!best) { return; }
+    // Right from the last tile used to jump up to the profile button: in the
+    // home row, left and right stay in the row and bump at the ends (round 13a)
+    if (best && !bestInLine && cur.dataset.group === 'home-row' && (dir === 'left' || dir === 'right')) { best = null; }
+    if (!best) { bump(cur, dir); return; }
     var g = best.dataset.group;
     var mem = g ? state.memory[g] : null;
     if (mem && g !== cur.dataset.group && visible(mem) && els.indexOf(mem) !== -1 && inDirection(mem.getBoundingClientRect())) {
@@ -1362,10 +1396,30 @@
       var g = state.screen === 'home' ? game(D.home[0]) : null;
       if (live.on) { g = state.running; }
       $('#powerNote').textContent = g ? g.name + ' açık. Kapatmadan önce kaydedin.' : 'Ne yapmak istersiniz?';
+      showPowerVolume();
       setFocus($('#power .power-btn'));
     }
     if (name === 'ingame') { setFocus($('#ingame .power-btn')); }
     updateHints();
+  }
+
+  // The Güç screen shows the console's real volume (round 13a; it used to be a
+  // fixed 70). Without the helper (a PC browser) the bar is hidden.
+  function showPowerVolume() {
+    var box = $('#power .vol');
+    if (!box) { return; }
+    var put = function (v, muted) {
+      box.style.visibility = v === null ? 'hidden' : '';
+      if (v === null) { return; }
+      box.querySelector('.bar > div').style.width = (muted ? 0 : v) + '%';
+      box.querySelector('b').textContent = muted ? 'Kapalı' : String(v);
+    };
+    if (!live.on) { put(null); return; }
+    box.style.visibility = 'hidden';
+    api('/api/quick').then(function (q) {
+      var snd = q && q.sound;
+      put(snd && typeof snd.volume === 'number' ? Math.round(snd.volume * 100) : null, !!(snd && snd.muted));
+    }).catch(function () { put(null); });
   }
 
   function closeOverlay() {
@@ -1440,6 +1494,7 @@
         if (state.launch && state.launch.failed) { var again = state.launch.game; closeOverlay(); launchGame(again); }
         return;
       }
+      pressFx(state.focused);
       activate(state.focused);
     }
     else if (button === 'b') { back(); }
@@ -1490,7 +1545,13 @@
   var KEYS = ['a', 'b', 'y', 'lb', 'rb', 'menu', 'up', 'down', 'left', 'right'];
   var rest = {};
   var prev = {};
-  var hold = { dir: null, next: 0 };
+  // One repeat feel for all of K.OS (round 13a, same numbers in Yeni's
+  // src/input.ts and the Quick Menu): first repeat after 400 ms, then every
+  // 120 ms, every 70 ms once held for more than 1 s.
+  var REPEAT_FIRST_MS = 400;
+  function repeatGap(heldFor) { return heldFor > 1000 ? 70 : 120; }
+
+  var hold = { dir: null, next: 0, since: 0 };
   var diag = { on: false, el: null, lastEvent: 'yok', error: '' };
 
   var lastPadUse = -1e9;
@@ -1586,8 +1647,8 @@
       ['a', 'b', 'y', 'lb', 'rb', 'menu'].forEach(function (k) { if (now[k] && !prev[k]) { press(k); } });
       var dir = now.up ? 'up' : now.down ? 'down' : now.left ? 'left' : now.right ? 'right' : null;
       if (dir) {
-        if (dir !== hold.dir) { press(dir); hold.dir = dir; hold.next = t + 380; }
-        else if (t >= hold.next) { press(dir); hold.next = t + 110; }
+        if (dir !== hold.dir) { press(dir); hold.dir = dir; hold.since = t; hold.next = t + REPEAT_FIRST_MS; }
+        else if (t >= hold.next) { press(dir); hold.next = t + repeatGap(t - hold.since); }
       } else { hold.dir = null; }
       prev = now;
       if (diag.on) { drawDiag(pads, now); }
@@ -1624,10 +1685,11 @@
   }
 
   function linkRepeat(dir, wait) {
+    if (wait === REPEAT_FIRST_MS) { link.since = performance.now(); }
     link.timer = setTimeout(function () {
       if (link.dir !== dir || !link.down[dir]) { return; }
       press(dir, 'link');
-      linkRepeat(dir, 110);
+      linkRepeat(dir, repeatGap(performance.now() - link.since));
     }, wait);
   }
 
@@ -1649,7 +1711,7 @@
         linkStopRepeat();
         link.dir = k;
         press(k, 'link');
-        linkRepeat(k, 380);
+        linkRepeat(k, REPEAT_FIRST_MS);
       } else if (link.dir === k) {
         linkStopRepeat();
       }

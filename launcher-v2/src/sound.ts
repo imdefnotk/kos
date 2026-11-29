@@ -14,10 +14,14 @@ export type SoundName =
   | "menu-close"
   | "notify"
   | "error"
-  | "launch";
+  | "launch"
+  | "edge";
+
+import { watchPresses } from "./input";
 
 type Player = {
   play: (name: string) => boolean;
+  wake?: () => void;
   setOn: (on: boolean) => void;
   isOn: () => boolean;
 };
@@ -40,6 +44,9 @@ function ensurePlayer() {
 }
 
 ensurePlayer();
+// Controller presses are not key presses for the browser, so they wake the
+// sound player themselves (round 13a): the first sound after a pause is never lost
+watchPresses(() => window.KOSUiSound?.wake?.());
 
 export function playSound(sound: SoundName): void {
   window.KOSUiSound?.play(sound);

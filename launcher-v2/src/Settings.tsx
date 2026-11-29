@@ -3,6 +3,7 @@ import { systemSample, type Game } from "./data";
 import { FocusButton, Icon, type IconName } from "./ui";
 import * as actions from "./actions";
 import { T } from "./strings";
+import { DEV } from "./dev";
 import { PROFILES, nextProfile, type Profile } from "./profile";
 
 const categories: { id: string; name: string; icon: IconName }[] = [
@@ -112,6 +113,7 @@ export function SettingsView({
               {!online && (
                 <p className="settings-note">Çevrimdışı oyunlarına erişmeye devam edebilirsin.</p>
               )}
+              {(!live || DEV) && (
               <FocusButton
                 id="setting-network-first"
                 className="settings-action-row"
@@ -122,6 +124,7 @@ export function SettingsView({
                 <span>Wi-Fi ağlarını görüntüle</span>
                 <Icon name="chevron" />
               </FocusButton>
+              )}
               <div className="settings-info-row bluetooth-row">
                 <span>
                   <Icon name="bluetooth" />
@@ -129,6 +132,7 @@ export function SettingsView({
                 </span>
                 <span className="muted-text">Kablosuz aygıtlar</span>
               </div>
+              {(!live || DEV) && (
               <FocusButton
                 id="setting-bluetooth-pair"
                 className="settings-action-row"
@@ -139,6 +143,7 @@ export function SettingsView({
                 <span>Yeni aygıt eşleştir</span>
                 <Icon name="chevron" />
               </FocusButton>
+              )}
             </>
           )}
           {category === "sound" && (
@@ -297,6 +302,9 @@ export function SettingsView({
                   {battery === null ? T.noBattery : live ? T.battery(battery) : `Örnek pil: %${battery}`}
                 </strong>
               </div>
+              {/* Not connected to the console yet: developer mode only (round 13a) */}
+              {(!live || DEV) && (
+                <>
               <h3 className="settings-subheading">Oyuna özel tuş eşleme</h3>
               <FocusButton
                 id="setting-controller-first"
@@ -343,6 +351,8 @@ export function SettingsView({
                   <b className="pad-key">Y</b>Bağlam
                 </span>
               </div>
+                </>
+              )}
               <p className="settings-note">
                 Bu oyuna özel bir örnek eşlemedir. K.OS gezinmesi değişmez.
                 <br />

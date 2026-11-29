@@ -86,6 +86,7 @@ PULSE = 0.05              # a tap after a possible hold is sent as this short pr
 STICK_KEY_ON = 0.55       # stick as keys: pressed above this
 STICK_KEY_OFF = 0.35      # ... released below this
 DEADZONE = 0.15
+STICK_SWITCH = 1.4        # K.OS Home: the other stick direction must be this much stronger to take over
 MOUSE_SPEED = 1400.0      # pixels per second at full right stick
 GUIDE_HOLD = 0.8          # seconds: Xbox button held this long = K.OS Home
 STEAM_VENDOR = 0x28DE
@@ -610,14 +611,7 @@ class Pad:
             self.ui_press(pos, "hat", value > 0)
         elif code in self.lstick:
             self.stick[code] = self.norm(code, value)
-            x = self.stick.get(self.lstick[0], 0.0)
-            y = self.stick.get(self.lstick[1], 0.0)
-            for name, v in (("LEFT", -x), ("RIGHT", x), ("UP", -y), ("DOWN", y)):
-                on = "stick" in self.ui_src.get(name, ())
-                if not on and v > STICK_KEY_ON:
-                    self.ui_press(name, "stick", True)
-                elif on and v < STICK_KEY_OFF:
-                    self.ui_press(name, "stick", False)
+            self.ui_stick_dir()
         elif code in self.trig_name:
             name = self.trig_name[code]
             v = self.norm(code, value)
@@ -626,6 +620,35 @@ class Pad:
                 self.ui_press(name, "trig", True)
             elif on and v < 0.4:
                 self.ui_press(name, "trig", False)
+
+    def ui_stick_dir(self):
+        """Left stick as ONE direction for K.OS Home (round 13a). Only the
+        stronger direction counts, so a slightly diagonal push never moves the
+        focus twice. The held direction stays until the other one is clearly
+        stronger (STICK_SWITCH), so it does not flip near 45 degrees. The dead
+        zone is round (stick distance from the middle), not per axis."""
+        x = self.stick.get(self.lstick[0], 0.0)
+        y = self.stick.get(self.lstick[1], 0.0)
+        vals = {"LEFT": -x, "RIGHT": x, "UP": -y, "DOWN": y}
+        held = [n for n in vals if "stick" in self.ui_src.get(n, ())]
+        cur = held[0] if held else None
+        for extra in held[1:]:
+            self.ui_press(extra, "stick", False)
+        dist = (x * x + y * y) ** 0.5
+        best = max(vals, key=lambda n: vals[n])
+        want = None
+        if cur:
+            if dist >= STICK_KEY_OFF and vals[cur] > 0:
+                want = cur
+                if best != cur and vals[best] > vals[cur] * STICK_SWITCH and vals[best] > STICK_KEY_ON:
+                    want = best
+        elif dist > STICK_KEY_ON and vals[best] > STICK_KEY_ON * 0.7:
+            want = best
+        if want != cur:
+            if cur:
+                self.ui_press(cur, "stick", False)
+            if want:
+                self.ui_press(want, "stick", True)
 
     def set_menu(self, on):
         """on = K.OS Home or the Quick Menu is in front."""

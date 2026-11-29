@@ -8,10 +8,13 @@ import { useEffect, useRef, useState } from "react";
 import * as actions from "./actions";
 import { loadQuick, type LiveQuick } from "./live";
 import { subscribeInput, type InputAction } from "./input";
+import { bump, pressed } from "./navigation";
 import { playSound } from "./sound";
 import { readProfile } from "./profile";
 import { Icon, type IconName } from "./ui";
 import { T } from "./strings";
+import { DEV } from "./dev";
+import { DevOverlay } from "./DevOverlay";
 
 type Control = "home" | "capture" | "sound" | "mic" | "controller" | "net" | "downloads" | "power";
 type Zone = "now" | "panel" | "bar";
@@ -57,9 +60,19 @@ export default function QuickMenu() {
   const [message, setMessage] = useState("");
   const [time, setTime] = useState(new Date());
 
+  // Round 13a: for 1.5 s after the player changes the volume, a refresh keeps
+  // the value on screen (the console may not report the new one yet), so the
+  // bar never jumps back
+  const volumeAt = useRef(0);
+  const lastA = useRef(0);
   const refresh = async () => {
     const result = await loadQuick();
-    if (result) setQ(result);
+    if (!result) return;
+    setQ((prev) =>
+      performance.now() - volumeAt.current < 1500 && prev?.sound && result.sound
+        ? { ...result, sound: { ...result.sound, volume: prev.sound.volume } }
+        : result,
+    );
   };
   const say = (text: string, error = false) => {
     setMessage(text);
@@ -228,22 +241,43 @@ export default function QuickMenu() {
           if (was) closeSound();
           return false;
         });
+        // Reset while hidden (round 13a), so the next open never shows the
+        // old state for a moment before it changes
+        setZone("now");
+        setNowIndex(0);
+        setPanelIndex(0);
+        setArmed("");
+        setMessage("");
       }
     });
     if (!window.kos?.onMenu) show();
     else refresh(); // data ready before the first press
+    // Every 2 s while open; every 6 s while closed, so the next open already
+    // shows fresh data (round 13a)
+    let ticks = 0;
     const timer = setInterval(() => {
+      ticks += 1;
       if (live.current.open) {
         refresh();
         setTime(new Date());
-      }
+      } else if (ticks % 3 === 0) refresh();
     }, 2000);
     const stop = subscribeInput((action: InputAction) => {
       const s = live.current;
       if (!s.open) return;
       const index = CONTROLS.findIndex((c) => c.id === s.control);
+      const edge = (dir: InputAction) => {
+        if (dir === "UP" || dir === "DOWN" || dir === "LEFT" || dir === "RIGHT")
+          bump(document.querySelector(".qm-sheet .is-active"), dir);
+      };
       const moveControl = (step: number) => {
-        const next = CONTROLS[(index + step + CONTROLS.length) % CONTROLS.length].id;
+        // No wrap-around (round 13a): at either end of the bar, a bump
+        const at = index + step;
+        if (at < 0 || at >= CONTROLS.length) {
+          edge(step < 0 ? "LEFT" : "RIGHT");
+          return;
+        }
+        const next = CONTROLS[at].id;
         setControl(next);
         setPanelIndex(0);
         setArmed("");
@@ -264,6 +298,11 @@ export default function QuickMenu() {
       if (action === "LB") return moveControl(-1);
       if (action === "RB") return moveControl(1);
       if (action === "A" || action === "MENU") {
+        // A visible press, and a second A within 0.6 s is ignored (round 13a)
+        const now = performance.now();
+        if (now - lastA.current < 600) return;
+        lastA.current = now;
+        pressed(document.querySelector(".qm-sheet .is-active"));
         if (s.zone === "now") {
           playSound("select");
           s.nowButtons[s.nowIndex]?.run();
@@ -290,6 +329,8 @@ export default function QuickMenu() {
       // Directions
       if (s.zone === "panel" && item?.slider !== undefined && (action === "LEFT" || action === "RIGHT")) {
         const next = Math.max(0, Math.min(100, item.slider + (action === "RIGHT" ? 5 : -5)));
+        if (next === item.slider) return edge(action);
+        volumeAt.current = performance.now();
         setQ((prev) => (prev && prev.sound ? { ...prev, sound: { ...prev.sound, volume: next } } : prev));
         actions.setVolume(next);
         playSound("move");
@@ -301,18 +342,18 @@ export default function QuickMenu() {
         else if (action === "DOWN" && s.nowIndex < s.nowButtons.length - 1) setNowIndex(s.nowIndex + 1);
         else if (action === "DOWN" || (action === "RIGHT" && !items.length)) setZone("bar");
         else if (action === "RIGHT" && items.length) setZone("panel");
-        else return;
+        else return edge(action);
       } else if (s.zone === "panel") {
         if (action === "UP" && s.panelIndex > 0) setPanelIndex(s.panelIndex - 1);
         else if (action === "DOWN" && s.panelIndex < items.length - 1) setPanelIndex(s.panelIndex + 1);
         else if (action === "DOWN") setZone("bar");
         else if (action === "LEFT") setZone("now");
-        else return;
+        else return edge(action);
       } else {
         if (action === "LEFT") return moveControl(-1);
         if (action === "RIGHT") return moveControl(1);
         if (action === "UP") setZone(items.length ? "panel" : "now");
-        else return;
+        else return edge(action);
       }
       playSound("move");
     });
@@ -426,6 +467,7 @@ export default function QuickMenu() {
           </div>
         )}
       </section>
+      {DEV && <DevOverlay />}
     </main>
   );
 }

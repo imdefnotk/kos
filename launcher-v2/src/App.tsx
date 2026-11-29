@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { games as sampleGames, apps as sampleApps, quickMenuData, systemSample, type Game } from "./data";
 import * as actions from "./actions";
-import { useNavigation, rememberFocus } from "./navigation";
+import { useNavigation, rememberFocus, rememberedFocus, bump } from "./navigation";
 import { playSound, setSoundsOn, soundsOn } from "./sound";
 import { loadLibrary, loadQuick, loadRunning, signalReady, type LiveLibrary, type LiveQuick } from "./live";
 import { T } from "./strings";
+import { DEV } from "./dev";
+import { DevOverlay } from "./DevOverlay";
 import { readProfile, saveProfile, type Profile } from "./profile";
 import {
   AppMark,
@@ -55,6 +57,11 @@ export default function App() {
   const [time, setTime] = useState(new Date());
   const [controllerLink, setControllerLink] = useState({ linked: false, count: 0 });
   const [focused, setFocused] = useState("tile-0");
+  // Round 13a: down from the rail goes back to the status pill you came from
+  const [lastPill, setLastPill] = useState("pill-library");
+  useEffect(() => {
+    if (focused.startsWith("pill-")) setLastPill(focused);
+  }, [focused]);
   // Real data from the K.OS Home helper. undefined: still asking; null: no helper
   // (Figma preview or a plain browser), then the sample data is shown instead.
   const [liveLib, setLiveLib] = useState<LiveLibrary | null | undefined>(undefined);
@@ -107,6 +114,38 @@ export default function App() {
     ...apps.map((app) => ({ type: "app" as const, app })),
   ];
   const selected = homeItems[Math.min(homeIndex, homeItems.length - 1)];
+  // Round 13a: Home remembers the GAME (or app) you were on, not the slot
+  // number. The library refreshes every 30 s and a game that starts moves to
+  // the front, so the same slot can hold another game afterwards.
+  const itemKey = (item: HomeItem | undefined) =>
+    !item ? "" : item.type === "game" ? `g${item.game.appid}` : `a${item.app.id}`;
+  const homeOrder = homeItems.map(itemKey).join(",");
+  const selectedKeyRef = useRef("");
+  const homeOrderRef = useRef(homeOrder);
+  useLayoutEffect(() => {
+    if (homeOrderRef.current !== homeOrder) {
+      homeOrderRef.current = homeOrder;
+      const at = homeItems.findIndex((item) => itemKey(item) === selectedKeyRef.current);
+      if (at >= 0 && at !== homeIndex) {
+        if (rememberedFocus("home")?.startsWith("tile-")) rememberFocus("home", `tile-${at}`);
+        setHomeIndex(at);
+        return;
+      }
+    }
+    selectedKeyRef.current = itemKey(selected);
+  }, [homeOrder, homeIndex]);
+  // Round 13a: the hero text only plays its entrance when the player moves one
+  // step at a time. Scrolling fast just swaps the text in place, so it does not
+  // flash and jump on every step.
+  const heroId = itemKey(selected);
+  const lastHeroMove = useRef(0);
+  const [heroKey, setHeroKey] = useState(heroId);
+  useEffect(() => {
+    const now = performance.now();
+    const quick = now - lastHeroMove.current < 260;
+    lastHeroMove.current = now;
+    if (!quick) setHeroKey(heroId);
+  }, [heroId]);
   const start = Math.max(
     0,
     Math.min(homeIndex - HOME_VISIBLE + 1, homeItems.length - HOME_VISIBLE),
@@ -122,6 +161,22 @@ export default function App() {
   const selectedGame =
     screen === "library" ? contextGame : selected.type === "game" ? selected.game : null;
   const heroGame = selectedGame ?? null;
+  // Round 13a: the big background picture follows the selection after a short
+  // pause (140 ms), so scrolling fast does not start a new fade on every step
+  const [artGame, setArtGame] = useState<Game | null>(heroGame);
+  useEffect(() => {
+    if (artGame?.appid === heroGame?.appid) return;
+    const timer = window.setTimeout(() => setArtGame(heroGame), artGame ? 140 : 0);
+    return () => window.clearTimeout(timer);
+  }, [heroGame?.appid]);
+  // Only the current picture and the two before it stay loaded (round 13a):
+  // a big library no longer keeps every game's full-screen art in memory.
+  // Newest on top: it fades in over the old one, which is still fully there.
+  const [artStack, setArtStack] = useState<number[]>([]);
+  useEffect(() => {
+    if (!artGame) return;
+    setArtStack((stack) => [artGame.appid, ...stack.filter((id) => id !== artGame.appid)].slice(0, 3));
+  }, [artGame?.appid]);
   const scope = loading ? "loading" : dialog ? `dialog-${dialog}` : screen;
   // A message at the bottom, with the matching sound for errors and notices
   const notify = (message: string, tone: Tone = "ok") => {
@@ -302,9 +357,13 @@ export default function App() {
         const index = sections.findIndex(
           (section) => section.id === (screen === "settings" ? returnScreen : screen),
         );
-        chooseSection(
-          sections[(index + (action === "RB" ? 1 : -1) + sections.length) % sections.length].id,
-        );
+        // No wrap-around anywhere (round 13a): at the end, a bump instead
+        const nextIndex = index + (action === "RB" ? 1 : -1);
+        if (nextIndex < 0 || nextIndex >= sections.length) {
+          bump(document.querySelector(".section-nav .is-current"), action === "RB" ? "RIGHT" : "LEFT");
+          return true;
+        }
+        chooseSection(sections[nextIndex].id);
         return true;
       }
       if (
@@ -320,7 +379,7 @@ export default function App() {
           rememberFocus("home", `tile-${next}`);
           setHomeIndex(next);
           playSound("move");
-        }
+        } else bump(document.activeElement, action);
         return true;
       }
       if (
@@ -406,16 +465,18 @@ export default function App() {
   const backgroundSources = library.map((game) => game.art.hero);
   return (
     <main className={`kos-shell screen-${screen}`} data-profile={profile}>
-      <div className="world" aria-hidden="true">
-        {library.map((game, index) => (
-          <div
-            key={game.appid}
-            className={`world-art ${heroGame?.appid === game.appid && screen !== "settings" ? "is-visible" : ""}`}
-            style={{ zIndex: index }}
-          >
-            <Art src={backgroundSources[index]} name={game.name} />
-          </div>
-        ))}
+      <div className="world" aria-hidden="true" data-art={heroGame && screen !== "settings" ? "on" : "none"}>
+        {library.map((game, index) =>
+          !artStack.includes(game.appid) ? null : (
+            <div
+              key={game.appid}
+              className={`world-art ${artGame?.appid === game.appid && heroGame && screen !== "settings" ? "is-visible" : ""}`}
+              style={{ zIndex: 10 - artStack.indexOf(game.appid) }}
+            >
+              <Art src={backgroundSources[index]} name={game.name} />
+            </div>
+          ),
+        )}
         <div
           className={`app-world ${!heroGame && screen === "home" ? "is-visible" : ""}`}
           data-kind={selected.type === "app" ? selected.app.kind : ""}
@@ -536,7 +597,7 @@ export default function App() {
                 <section
                   className="k-hero"
                   aria-label="Seçili içerik"
-                  key={selected.type === "game" ? selected.game.appid : selected.app.id}
+                  key={heroKey}
                 >
                   <div className="k-eyebrow">
                     <span
@@ -581,6 +642,7 @@ export default function App() {
                       left="#"
                       right={selected.type === "game" ? "hero-options" : "#"}
                       data-sound={selected.type === "game" ? "none" : undefined}
+                      data-once
                       onClick={activateSelected}
                     >
                       <Icon
@@ -625,10 +687,11 @@ export default function App() {
                             className={`k-tile ${homeIndex === itemIndex ? "is-selected" : ""}`}
                             aria-label={item.game.name}
                             up="hero-play"
-                            down="pill-library"
+                            down={lastPill}
                             left="#"
                             right="#"
                             data-sound="none"
+                            data-once
                             onFocus={() => setHomeIndex(itemIndex)}
                             onClick={() => activateGame(item.game)}
                           >
@@ -651,9 +714,10 @@ export default function App() {
                           className={`k-dock-app k-app-${item.app.kind} ${homeIndex === itemIndex ? "is-selected" : ""}`}
                           aria-label={item.app.name}
                           up="hero-play"
-                          down="pill-library"
+                          down={lastPill}
                           left="#"
                           right="#"
+                          data-once
                           onFocus={() => setHomeIndex(itemIndex)}
                           onClick={() => activateApp(item.app)}
                         >
@@ -694,6 +758,8 @@ export default function App() {
                     {online ? (live ? quick?.net?.wifi || "İnternet" : quickMenuData.net.wifi) : "Çevrimdışı"}
                     <span>{online ? "Çevrimiçi" : "Oyunların hazır"}</span>
                   </FocusButton>
+                  {/* Son kare is not connected yet: developer mode only (round 13a) */}
+                  {(!live || DEV) && (
                   <FocusButton
                     id="pill-capture"
                     className="k-pill"
@@ -705,6 +771,7 @@ export default function App() {
                     Son kare
                     <span>Henüz yok</span>
                   </FocusButton>
+                  )}
                 </section>
               </>
             )}
@@ -1046,6 +1113,7 @@ export default function App() {
           <b />
         </div>
       )}
+      {DEV && <DevOverlay />}
     </main>
   );
 }
