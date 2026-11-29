@@ -110,7 +110,13 @@
     toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2600);
   }
 
-  function close() { if (shell) { shell.menu('close'); } else { toast('(Hızlı Menü kapanır)'); } }
+  /* Sounds (js/uisound.js). The close sound plays the moment the player closes
+     the menu here; when the shell closes it (Xbox tap), it plays on hide. */
+  var closedSoundAt = 0;
+  function sfx(name) { if (window.KOSUiSound) { KOSUiSound.play(name); } }
+  function closeSound() { if (Date.now() - closedSoundAt > 800) { closedSoundAt = Date.now(); sfx('menu-close'); } }
+
+  function close() { closeSound(); if (shell) { shell.menu('close'); } else { toast('(Hızlı Menü kapanır)'); } }
   function goHome() { if (shell) { shell.menu('home'); } else { toast('(K.OS Home açılır)'); } }
   function keys(combo) { if (shell) { shell.menu('keys', combo); } else { toast('(' + combo + ')'); } }
 
@@ -145,8 +151,8 @@
         list.push({ art: '/api/art/' + g.appid + '/header', k: 'Oyun', t: g.name, s: 'Oyuna dön', run: close });
         list.push({ icon: 'close', k: 'Oyun', t: 'Oyunu kapat', s: 'Kaydedilmemiş ilerleme kaybolur', confirm: 'close-game',
           run: function () {
-            api('/api/game/close', {}).then(function (r) { toast(r.ok ? 'Oyun kapatılıyor...' : 'Oyun kapatılamadı.'); })
-              .catch(function () { toast('Oyun kapatılamadı.'); });
+            api('/api/game/close', {}).then(function (r) { toast(r.ok ? 'Oyun kapatılıyor...' : 'Oyun kapatılamadı.'); if (!r.ok) { sfx('error'); } })
+              .catch(function () { toast('Oyun kapatılamadı.'); sfx('error'); });
             setTimeout(close, 900);
           } });
         list.push({ icon: 'steam', k: 'Steam', t: 'Steam katmanı', s: 'Arkadaşlar, sohbet, başarımlar, rehberler', run: function () { keys('KEY_LEFTSHIFT+KEY_TAB'); } });
@@ -252,7 +258,7 @@
     change.games[g.appid] = { mode: next };
     api('/api/controller', change).then(function (r) {
       if (r && r.ok) { g.layoutMode = next; toast('Kumanda düzeni: ' + MODE_LABEL[next]); render(); }
-    }).catch(function () { toast('Değiştirilemedi.'); });
+    }).catch(function () { toast('Değiştirilemedi.'); sfx('error'); });
   }
 
   /* ---------- Drawing ---------- */
@@ -352,7 +358,8 @@
   function activate() {
     if (st.row === 'bar') {
       var id = BAR[st.bar].id;
-      if (id === 'home') { goHome(); return; }
+      if (id === 'home') { sfx('select'); goHome(); return; }
+      sfx('select');
       st.row = 'cards';
       st.card = 0;
       render();
@@ -360,6 +367,7 @@
     }
     var c = current[st.card];
     if (!c) { return; }
+    sfx('select');
     if (c.slider) { st.adjusting = !st.adjusting; render(); if (!st.adjusting) { refreshSoon(); } return; }
     if (!c.run) { return; }
     if (c.confirm && st.confirm !== c.confirm) { st.confirm = c.confirm; render(); return; }
@@ -370,11 +378,12 @@
 
   function move(dir) {
     if (st.adjusting) {
-      if (dir === 'left') { setVolume(-0.05); }
-      if (dir === 'right') { setVolume(0.05); }
+      if (dir === 'left') { setVolume(-0.05); sfx('move'); }
+      if (dir === 'right') { setVolume(0.05); sfx('move'); }
       return;
     }
     st.confirm = null;
+    var before = st.row + st.card + ':' + st.bar;
     if (st.row === 'cards') {
       if (dir === 'left' && st.card > 0) { st.card--; }
       else if (dir === 'right' && st.card < current.length - 1) { st.card++; }
@@ -384,12 +393,13 @@
       else if (dir === 'right') { setPanel(st.bar + 1); }
       else if (dir === 'up') { st.row = 'cards'; }
     }
+    if (st.row + st.card + ':' + st.bar !== before) { sfx(st.row === 'bar' && (dir === 'left' || dir === 'right') ? 'tab' : 'move'); }
     render();
   }
 
   function back() {
-    if (st.adjusting) { st.adjusting = false; render(); refreshSoon(); }
-    else if (st.confirm) { st.confirm = null; render(); }
+    if (st.adjusting) { sfx('back'); st.adjusting = false; render(); refreshSoon(); }
+    else if (st.confirm) { sfx('back'); st.confirm = null; render(); }
     else { close(); }
   }
 
@@ -397,8 +407,8 @@
     if (what === 'left' || what === 'right' || what === 'up' || what === 'down') { move(what); }
     else if (what === 'select') { activate(); }
     else if (what === 'back') { back(); }
-    else if (what === 'prev') { setPanel(st.bar - 1); st.row = 'bar'; render(); }
-    else if (what === 'next') { setPanel(st.bar + 1); st.row = 'bar'; render(); }
+    else if (what === 'prev') { sfx('tab'); setPanel(st.bar - 1); st.row = 'bar'; render(); }
+    else if (what === 'next') { sfx('tab'); setPanel(st.bar + 1); st.row = 'bar'; render(); }
     else { return false; }
     return true;
   }
@@ -453,6 +463,7 @@
   /* ---------- Show and hide (from the K.OS Home shell) ---------- */
 
   function onShow() {
+    if (!st.open) { sfx('menu-open'); }
     st.open = true;
     st.panel = 'app';
     st.bar = 1;
@@ -470,6 +481,7 @@
   }
 
   function onHide() {
+    if (st.open) { closeSound(); }
     st.open = false;
     stage.classList.remove('shown');
     clearInterval(st.timer);

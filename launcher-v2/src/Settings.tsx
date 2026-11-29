@@ -1,0 +1,392 @@
+import { useState } from "react";
+import { systemSample, type Game } from "./data";
+import { FocusButton, Icon, type IconName } from "./ui";
+import * as actions from "./actions";
+import { T } from "./strings";
+
+const categories: { id: string; name: string; icon: IconName }[] = [
+  { id: "network", name: "İnternet ve Bluetooth", icon: "wifi" },
+  { id: "sound", name: "Ses", icon: "volume" },
+  { id: "display", name: "Ekran", icon: "screen" },
+  { id: "controller", name: "Kumanda", icon: "controller" },
+  { id: "power", name: "Güç", icon: "power" },
+  { id: "about", name: "Hakkında", icon: "info" },
+];
+type Props = {
+  category: string;
+  onCategory: (category: string) => void;
+  volume: number;
+  onVolume: (volume: number) => void;
+  outputs: { id: number; name: string; active: boolean }[];
+  output: string;
+  onOutput: (output: { id: number; name: string }) => void;
+  notify: (message: string, tone?: "ok" | "error" | "notice") => void;
+  onPower: () => void;
+  games: Game[];
+  live: boolean;
+  online: boolean;
+  netName: string;
+  battery: number | null;
+  profileName: string;
+  uiSounds: boolean;
+  onUiSounds: (on: boolean) => void;
+};
+export function SettingsView({
+  category,
+  onCategory,
+  volume,
+  onVolume,
+  outputs,
+  output,
+  onOutput,
+  notify,
+  onPower,
+  games,
+  live,
+  online,
+  netName,
+  battery,
+  profileName,
+  uiSounds,
+  onUiSounds,
+}: Props) {
+  const [gameIndex, setGameIndex] = useState(0);
+  const [mappings, setMappings] = useState<Record<number, boolean>>({});
+  const game = games[gameIndex];
+  const mapping = game ? (mappings[game.appid] ?? false) : false;
+  return (
+    <section className="content-page settings-page">
+      <div className="page-heading">
+        <div>
+          <div className="eyebrow">TAM İSTEDİĞİN GİBİ</div>
+          <h1>
+            Ayarlar<span>.</span>
+          </h1>
+          <p>Konsolun, senin kuralların.</p>
+        </div>
+        <span className="settings-profile">
+          <span className="profile-avatar">
+            K<span />
+          </span>
+          {profileName}
+        </span>
+      </div>
+      <div className="settings-layout">
+        <aside className="settings-categories" aria-label="Ayar kategorileri">
+          {categories.map((item) => (
+            <FocusButton
+              id={`category-${item.id}`}
+              key={item.id}
+              className={category === item.id ? "is-current" : ""}
+              left="#"
+              right={`setting-${category}-first`}
+              onFocus={() => onCategory(item.id)}
+              onClick={() =>
+                document.getElementById(`setting-${item.id}-first`)?.focus({ preventScroll: true })
+              }
+            >
+              <Icon name={item.icon} />
+              {item.name}
+              <Icon name="chevron" />
+            </FocusButton>
+          ))}
+        </aside>
+        <div className="settings-content">
+          <h2>{categories.find((item) => item.id === category)?.name}</h2>
+          {category === "network" && (
+            <>
+              <div className="settings-info-row">
+                <span>
+                  <Icon name={online ? "wifi" : "wifiOff"} />
+                  {online ? netName || "Bağlı" : "Wi-Fi"}
+                </span>
+                <span className="connection-state">
+                  {online ? "İnternete bağlı" : "İnternet bağlantısı yok"}
+                </span>
+              </div>
+              {!online && (
+                <p className="settings-note">Çevrimdışı oyunlarına erişmeye devam edebilirsin.</p>
+              )}
+              <FocusButton
+                id="setting-network-first"
+                className="settings-action-row"
+                left="category-network"
+                data-sound="none"
+                onClick={() => notify(T.notWired, "error")}
+              >
+                <span>Wi-Fi ağlarını görüntüle</span>
+                <Icon name="chevron" />
+              </FocusButton>
+              <div className="settings-info-row bluetooth-row">
+                <span>
+                  <Icon name="bluetooth" />
+                  Bluetooth
+                </span>
+                <span className="muted-text">Kablosuz aygıtlar</span>
+              </div>
+              <FocusButton
+                id="setting-bluetooth-pair"
+                className="settings-action-row"
+                left="category-network"
+                data-sound="none"
+                onClick={() => notify(T.notWired, "error")}
+              >
+                <span>Yeni aygıt eşleştir</span>
+                <Icon name="chevron" />
+              </FocusButton>
+            </>
+          )}
+          {category === "sound" && (
+            <>
+              <div className="settings-volume">
+                <div>
+                  <span>Ana ses düzeyi</span>
+                  <strong>%{volume}</strong>
+                </div>
+                <div className="volume-control">
+                  <FocusButton
+                    id="setting-sound-first"
+                    className="adjust-button"
+                    left="category-sound"
+                    right="volume-plus"
+                    onClick={() => onVolume(Math.max(0, volume - 5))}
+                    aria-label="Sesi azalt"
+                  >
+                    −
+                  </FocusButton>
+                  <div className="volume-track">
+                    <span style={{ width: `${volume}%` }} />
+                  </div>
+                  <FocusButton
+                    id="volume-plus"
+                    className="adjust-button"
+                    left="setting-sound-first"
+                    onClick={() => onVolume(Math.min(100, volume + 5))}
+                    aria-label="Sesi artır"
+                  >
+                    +
+                  </FocusButton>
+                </div>
+              </div>
+              <h3 className="settings-subheading">Ses çıkışı</h3>
+              {outputs.map((item, index) => (
+                <FocusButton
+                  id={`sound-output-${index}`}
+                  key={`${item.id}-${item.name}`}
+                  className="settings-action-row"
+                  left="category-sound"
+                  onClick={() => onOutput(item)}
+                >
+                  <span>
+                    <Icon name={index === 0 ? "screen" : "headphones"} />
+                    {item.name}
+                  </span>
+                  {(live ? item.active : output === item.name) ? (
+                    <Icon name="check" />
+                  ) : (
+                    <span className="empty-radio" />
+                  )}
+                </FocusButton>
+              ))}
+              <h3 className="settings-subheading">{T.uiSounds}</h3>
+              <FocusButton
+                id="setting-ui-sounds"
+                className="settings-action-row"
+                left="category-sound"
+                data-sound="none"
+                onClick={() => onUiSounds(!uiSounds)}
+              >
+                <span>
+                  <Icon name="volume" />
+                  {T.uiSounds}
+                </span>
+                <strong>{uiSounds ? T.uiSoundsOn : T.uiSoundsOff}</strong>
+              </FocusButton>
+              {!live && (
+                <p className="settings-note">
+                  Değişiklikler örnek önizlemeye uygulanır. Donanım kontrolü için sistem bağlantısı
+                  gerekir.
+                </p>
+              )}
+            </>
+          )}
+          {category === "display" && (
+            <>
+              <FocusButton
+                id="setting-display-first"
+                className="settings-action-row"
+                left="category-display"
+                onClick={async () => {
+                  if (!live) {
+                    notify(T.notWired, "error");
+                    return;
+                  }
+                  notify(T.themeSwitching);
+                  const result = await actions.setUiTheme("klasik");
+                  if (!result.ok) notify(T.themeFailed, "error");
+                }}
+              >
+                <span>
+                  <Icon name="screen" />
+                  {T.themeLabel}: {T.themeYeni}
+                  <small className="muted-text"> {T.themeHint}</small>
+                </span>
+                <strong>{T.themeKlasik}</strong>
+              </FocusButton>
+              <div className="settings-info-row">
+                <span>Çözünürlük</span>
+                <strong>
+                  {window.innerWidth} × {window.innerHeight}
+                </strong>
+              </div>
+              <div className="settings-info-row">
+                <span>Görüntü oranı</span>
+                <strong>16:9</strong>
+              </div>
+              <div className="settings-info-row">
+                <span>Güvenli ekran alanı</span>
+                <strong>%5</strong>
+              </div>
+              <FocusButton
+                id="setting-display-scale"
+                className="settings-action-row"
+                left="category-display"
+                onClick={() =>
+                  notify("Ekran ayarları otomatik. İçerik ekranın güvenli alanında gösteriliyor.")
+                }
+              >
+                <span>
+                  <Icon name="screen" />
+                  Otomatik ekran ölçekleme
+                </span>
+                <Icon name="check" />
+              </FocusButton>
+              <p className="settings-note">
+                K.OS, 1440p ve 4K ekranlarda aynı oranları korur.
+                <br />
+                Görüntü ayarları bağlı ekran tarafından belirlenir.
+              </p>
+            </>
+          )}
+          {category === "controller" && (
+            <>
+              <div className="settings-info-row">
+                <span>
+                  <Icon name="controller" />
+                  Kablosuz kumanda
+                </span>
+                <strong>
+                  {battery === null ? T.noBattery : live ? T.battery(battery) : `Örnek pil: %${battery}`}
+                </strong>
+              </div>
+              <h3 className="settings-subheading">Oyuna özel tuş eşleme</h3>
+              <FocusButton
+                id="setting-controller-first"
+                className="settings-action-row"
+                left="category-controller"
+                onClick={() =>
+                  games.length
+                    ? setGameIndex((index) => (index + 1) % games.length)
+                    : notify("Eşleme için önce arşivine bir oyun ekle.")
+                }
+              >
+                <span>{game?.name ?? "Arşivde oyun yok"}</span>
+                <Icon name="chevron" />
+              </FocusButton>
+              {game && (
+                <FocusButton
+                  id="controller-mapping"
+                  className="settings-action-row"
+                  left="category-controller"
+                  data-sound={live ? "none" : undefined}
+                  onClick={() =>
+                    live
+                      ? notify(T.notWired, "error")
+                      : setMappings((previous) => ({ ...previous, [game.appid]: !mapping }))
+                  }
+                >
+                  <span>A / B tuş düzeni</span>
+                  <strong>{mapping ? "A: Geri, B: Seç" : "A: Seç, B: Geri"}</strong>
+                </FocusButton>
+              )}
+              <div className="controller-map">
+                <span>
+                  <b className="pad-key">A</b>
+                  {mapping ? "Geri" : "Seç"}
+                </span>
+                <span>
+                  <b className="pad-key">B</b>
+                  {mapping ? "Seç" : "Geri"}
+                </span>
+                <span>
+                  <b className="pad-key">X</b>Bağlam
+                </span>
+                <span>
+                  <b className="pad-key">Y</b>Bağlam
+                </span>
+              </div>
+              <p className="settings-note">
+                Bu oyuna özel bir örnek eşlemedir. K.OS gezinmesi değişmez.
+                <br />
+                Kalıcı eşleme için sistem bağlantısı gerekir.
+              </p>
+            </>
+          )}
+          {category === "power" && (
+            <>
+              <p className="settings-note">
+                Konsoluna kısa bir mola ver, yeniden başlat veya masaüstüne geç.
+              </p>
+              <FocusButton
+                id="setting-power-first"
+                className="settings-action-row"
+                left="category-power"
+                onClick={onPower}
+              >
+                <span>
+                  <Icon name="power" />
+                  Güç menüsünü aç
+                </span>
+                <Icon name="chevron" />
+              </FocusButton>
+              <p className="settings-note">
+                Güç menüsüne kumandanın Menü tuşuyla her zaman ulaşabilirsin.
+              </p>
+            </>
+          )}
+          {category === "about" && (
+            <>
+              <div className="about-brand">
+                K<span>.</span>
+                <small>KONSOLUN. ÖZGÜRLÜĞÜN.</small>
+              </div>
+              {[
+                ["Sistem sürümü", live ? "K.OS" : systemSample.version],
+                ["Arayüz", "Türkçe, Yeni (deneme)"],
+                ["Bağlantı", live ? (online ? "Çevrimiçi" : "Çevrimdışı") : "Çevrimdışı önizleme"],
+              ].map(([label, value]) => (
+                <div key={label} className="settings-info-row">
+                  <span>{label}</span>
+                  <strong>{value}</strong>
+                </div>
+              ))}
+              <FocusButton
+                id="setting-about-first"
+                className="settings-action-row"
+                left="category-about"
+                onClick={() =>
+                  notify(
+                    "Inter ve Space Grotesk: SIL Açık Yazı Tipi Lisansı. Lisanslar yerel fonts klasöründe.",
+                  )
+                }
+              >
+                <span>Yazı tipi lisansları</span>
+                <Icon name="chevron" />
+              </FocusButton>
+            </>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

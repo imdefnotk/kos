@@ -83,6 +83,7 @@ mimetypes.add_type("font/woff2", ".woff2")
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
 mimetypes.add_type("audio/mpeg", ".mp3")
+mimetypes.add_type("audio/ogg", ".ogg")
 mimetypes.add_type("image/webp", ".webp")
 mimetypes.add_type("image/svg+xml", ".svg")
 
@@ -1275,6 +1276,42 @@ WEBAPPS = {}
 WEBAPPS_LOCK = threading.Lock()
 
 
+UI_THEMES = ("klasik", "yeni")
+
+
+def ui_theme_path():
+    base = os.environ.get("APPDATA") if IS_WINDOWS else os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config"))
+    return os.path.join(base or os.path.expanduser("~"), "kos", "ui-theme")
+
+
+def ui_theme():
+    """K.OS Home look chosen in Ayarlar > Ekran > Arayüz: klasik (default) or yeni."""
+    try:
+        with open(ui_theme_path(), encoding="utf-8") as f:
+            value = f.read().strip().lower()
+    except OSError:
+        return "klasik"
+    return value if value in UI_THEMES else "klasik"
+
+
+def set_ui_theme(value):
+    value = str(value or "").strip().lower()
+    if value not in UI_THEMES:
+        return False
+    path = ui_theme_path()
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(value + "\n")
+        os.replace(tmp, path)
+    except OSError as e:
+        log.warning("ui theme not saved: %s", e)
+        return False
+    log.info("ui theme: %s", value)
+    return True
+
+
 def open_webapps():
     """K.OS web apps that are still open, newest first."""
     with WEBAPPS_LOCK:
@@ -1404,12 +1441,32 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
             return
 
+        if path == "/api/ui-theme":
+            yeni_ok = os.path.isfile(os.path.join(self.server.root, "yeni", "index.html"))
+            self.send_json({"ok": True, "theme": ui_theme(), "themes": list(UI_THEMES), "yeniInstalled": yeni_ok})
+            return
+
         if path.startswith("/api/"):
             self.send_json({"ok": False, "error": "not found"}, 404)
             return
 
-        # Launcher files
+        # K.OS Home start page: Klasik, or a jump to /yeni/ when Yeni is chosen and
+        # installed. ?klasik=1 always shows Klasik (the shell uses it when Yeni fails).
+        if path in ("", "/"):
+            query = urlparse(self.path).query
+            if "klasik=1" not in query.split("&") and ui_theme() == "yeni" and \
+                    os.path.isfile(os.path.join(self.server.root, "yeni", "index.html")):
+                self.send_response(302)
+                self.send_header("Location", "/yeni/")
+                self.send_header("Content-Length", "0")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                return
+
+        # Launcher files (a folder address like /yeni/ means its index.html)
         rel = "index.html" if path in ("", "/") else path.lstrip("/")
+        if rel.endswith("/"):
+            rel += "index.html"
         root = self.server.root
         full = os.path.realpath(os.path.join(root, rel.replace("/", os.sep)))
         if not (full == root or full.startswith(root + os.sep)) or not os.path.isfile(full):
@@ -1458,6 +1515,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"ok": bool(shot), "path": shot})
             else:
                 self.send_json({"ok": power_action(path.rsplit("/", 1)[1])})
+            return
+
+        if path == "/api/ui-theme":
+            try:
+                data = json.loads(body.decode("utf-8") or "{}")
+            except ValueError:
+                data = {}
+            ok = set_ui_theme(data.get("theme") if isinstance(data, dict) else "")
+            self.send_json({"ok": ok, "theme": ui_theme()})
             return
 
         if path == "/api/game/resume":

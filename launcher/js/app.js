@@ -490,7 +490,7 @@
     var s = storeState(a);
     if (s === 'done') { toast(a.name + ' zaten yüklü.'); return; }
     if (state.installing[id] !== undefined) { toast(a.name + ' indiriliyor.'); return; }
-    if (!state.online) { toast('İnternet bağlantısı yok. Yüklemek için internete bağlanın.'); return; }
+    if (!state.online) { fail('İnternet bağlantısı yok. Yüklemek için internete bağlanın.'); return; }
     state.installing[id] = a.downloading || 0;
     toast(a.name + ' yükleniyor (demo).');
     var timer = setInterval(function () {
@@ -536,13 +536,45 @@
       '<button type="button" role="switch" class="switch f" data-group="set-pane" data-action="toggle:' + key + '" aria-checked="' + (prefs[key] ? 'true' : 'false') + '" aria-label="' + title + '"><span></span></button></div>';
   }
 
+  /* K.OS Home look: Klasik (this one) or Yeni. Shown only when Yeni is in the
+     image. The choice is kept by the helper (~/.config/kos/ui-theme). */
+  var uiTheme = { theme: 'klasik', yeni: false };
+  function uiThemeRow() {
+    if (!uiTheme.yeni) { return ''; }
+    return '<div class="panel row"><div class="row-text"><b>Arayüz</b><span>Ana ekranın görünümü. Yeni, deneme aşamasında</span></div>' +
+      '<div class="seg" role="group" aria-label="Arayüz">' +
+      [['klasik', 'Klasik'], ['yeni', 'Yeni']].map(function (t) {
+        return '<button type="button" class="f" data-group="set-pane" data-action="uitheme:' + t[0] + '" aria-pressed="' + (uiTheme.theme === t[0]) + '">' + t[1] + '</button>';
+      }).join('') + '</div></div>';
+  }
+  function setUiTheme(theme) {
+    if (theme === uiTheme.theme) { return; }
+    api('/api/ui-theme', { method: 'POST', body: JSON.stringify({ theme: theme }) }).then(function (r) {
+      if (!r.ok) { fail('Arayüz değiştirilemedi.'); return; }
+      uiTheme.theme = r.theme;
+      toast(theme === 'yeni' ? 'Yeni arayüz açılıyor...' : 'Klasik arayüz seçildi.');
+      $$('[data-action^="uitheme:"]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.action === 'uitheme:' + r.theme ? 'true' : 'false'); });
+      if (theme === 'yeni') { setTimeout(function () { location.href = '/'; }, 400); }
+    }).catch(function () { fail('Arayüz değiştirilemedi.'); });
+  }
+  function loadUiTheme() {
+    if (location.search.indexOf('yeni=hata') !== -1) {
+      setTimeout(function () { fail('Yeni arayüz açılamadı. Klasik arayüz açıldı.'); }, 1500);
+    }
+    api('/api/ui-theme').then(function (r) {
+      if (!r || !r.ok) { return; }
+      uiTheme = { theme: r.theme, yeni: !!r.yeniInstalled };
+      if (state.screen === 'settings' && state.settingsCat === 'ekran') { renderSettingsPane(); }
+    }).catch(function () { /* helper not there (browser demo): no switch */ });
+  }
+
   function renderSettingsPane() {
     var cat = D.settingsCategories.filter(function (c) { return c.id === state.settingsCat; })[0];
     var pane = $('#settingsPane');
     if (cat.id === 'kumanda') { renderControllerPane(pane); return; }
     if (cat.id === 'ekran') {
       var sizes = [['normal', 'Normal'], ['buyuk', 'Büyük'], ['cokbuyuk', 'Çok büyük']];
-      pane.innerHTML = '<h1>Ekran</h1>' +
+      pane.innerHTML = '<h1>Ekran</h1>' + uiThemeRow() +
         '<div class="panel row"><div class="row-text"><b>Tema rengi</b><span>Hareketli arka plan ve vurgular bu rengi kullanır</span></div>' +
         '<div class="swatches" role="radiogroup" aria-label="Tema rengi">' +
         D.themes.map(function (t) {
@@ -653,8 +685,8 @@
     if (kind === 'resume') {
       closeOverlay();
       api('/api/game/resume', { method: 'POST' }).then(function (r) {
-        if (!r.ok) { toast('Oyuna dönülemedi. Alt+Tab ile deneyin.'); }
-      }).catch(function () { toast('Oyuna dönülemedi.'); });
+        if (!r.ok) { fail('Oyuna dönülemedi. Alt+Tab ile deneyin.'); }
+      }).catch(function () { fail('Oyuna dönülemedi.'); });
     } else if (kind === 'close') {
       if (!el.dataset.confirm) {
         el.dataset.confirm = '1';
@@ -664,9 +696,9 @@
       }
       closeOverlay();
       api('/api/game/close', { method: 'POST' }).then(function (r) {
-        toast(r.ok ? 'Oyun kapatılıyor...' : 'Oyun kapatılamadı.');
+        (r.ok ? toast : fail)(r.ok ? 'Oyun kapatılıyor...' : 'Oyun kapatılamadı.');
         setTimeout(function () { checkRunning(false); refreshLibrary(); }, 3000);
-      }).catch(function () { toast('Oyun kapatılamadı.'); });
+      }).catch(function () { fail('Oyun kapatılamadı.'); });
     } else {
       closeOverlay();
     }
@@ -752,7 +784,7 @@
       if (!r || !r.ok) { throw new Error('save'); }
       state.ctl.config = r.config;
       redrawControllerPane(keepAction);
-    }).catch(function () { toast('Kumanda ayarı kaydedilemedi.'); });
+    }).catch(function () { fail('Kumanda ayarı kaydedilemedi.'); });
   }
 
   function editingLayout() {
@@ -970,7 +1002,7 @@
     var next = TABS[(i + step + TABS.length) % TABS.length];
     showScreen(next);
     focusFirstIn(next);
-    sfx('move');
+    sfx('tab');
   }
 
   function focusFirstIn(name) {
@@ -1122,7 +1154,7 @@
     var i = action.indexOf(':');
     var kind = i === -1 ? action : action.slice(0, i);
     var arg = i === -1 ? '' : action.slice(i + 1);
-    if (kind) { sfx(kind === 'launch' || kind === 'app' ? 'open' : 'select'); }
+    if (kind && kind !== 'toggle' && kind !== 'launch') { sfx('select'); }
 
     if (kind === 'tab') { showScreen(arg); focusFirstIn(arg); }
     else if (kind === 'launch') { launchGame(game(arg)); }
@@ -1132,6 +1164,7 @@
     else if (kind === 'theme') { applyTheme(arg); }
     else if (kind === 'toggle') { toggle(arg, el); }
     else if (kind === 'size') { setSize(arg); }
+    else if (kind === 'uitheme') { setUiTheme(arg); }
     else if (kind === 'level') { setLevel(arg); }
     else if (kind === 'power') { powerAction(arg); }
     else if (kind === 'demo') { toast(arg); }
@@ -1147,7 +1180,7 @@
       }
       delete el.dataset.confirm;
       toast('Masaüstüne geçiliyor...');
-      api('/api/desktop', { method: 'POST' }).catch(function () { toast('Masaüstüne geçilemedi.'); });
+      api('/api/desktop', { method: 'POST' }).catch(function () { fail('Masaüstüne geçilemedi.'); });
     }
   }
 
@@ -1169,6 +1202,7 @@
     if (key === 'gameArt') { updateHeroBg(state.heroKey); }
     if (key === 'music' && window.KOSAudio) { KOSAudio.setMusic(prefs.music); }
     if (key === 'uiSounds' && window.KOSAudio) { KOSAudio.setUi(prefs.uiSounds); }
+    sfx(prefs[key] ? 'toggle-on' : 'toggle-off');
     if (key === 'hdr' && prefs.hdr) { toast('HDR açıldı. Gerçek ekran ayarı 4. aşamada bağlanacak.'); }
   }
 
@@ -1190,12 +1224,14 @@
   function launchGame(g) {
     if (!g) { return; }
     trace('launch pressed: ' + (g.name || '?') + ' running=' + (state.running ? state.running.appid : '-'));
-    if (g.soon) { toast(g.name + ' henüz PC\'de yok. Çıkınca haber vereceğiz (demo).'); return; }
+    if (g.soon) { fail(g.name + ' henüz PC\'de yok. Çıkınca haber vereceğiz (demo).'); return; }
     if (state.running && g.live) {
-      if (state.running.appid === g.steamAppId) { gameAction('resume'); return; }
+      if (state.running.appid === g.steamAppId) { sfx('select'); gameAction('resume'); return; }
+      sfx('error');
       openIngame('Yeni bir oyun açmadan önce bu oyunu kapatın');
       return;
     }
+    sfx('launch');
     if (window.KOSAudio) { KOSAudio.duck(true); }
     openOverlay('launch');
     state.leftForGame = false;
@@ -1269,13 +1305,13 @@
     if (!a) { return; }
     var viaHelper = live.platform === 'linux';
     if (a.id === 'windows' && !viaHelper) { powerAction('windows'); return; }
-    if (a.net && !state.online) { toast('İnternet bağlantısı yok. ' + a.name + ' için internete bağlanın.'); return; }
+    if (a.net && !state.online) { fail('İnternet bağlantısı yok. ' + a.name + ' için internete bağlanın.'); return; }
     if (viaHelper) {
       api('/api/open/' + a.id, { method: 'POST' }).then(function (r) {
         if (r.ok) { toast(a.id === 'windows' ? 'Windows\'a geçiş soruluyor...' : a.name + ' açılıyor...'); }
-        else if (r.error === 'missing') { toast(a.name + ' bu bilgisayarda bulunamadı.'); }
-        else { toast(a.name + ' açılamadı.'); }
-      }).catch(function () { toast(a.name + ' açılamadı. K.OS Home yardımcısı çalışmıyor.'); });
+        else if (r.error === 'missing') { fail(a.name + ' bu bilgisayarda bulunamadı.'); }
+        else { fail(a.name + ' açılamadı.'); }
+      }).catch(function () { fail(a.name + ' açılamadı. K.OS Home yardımcısı çalışmıyor.'); });
       return;
     }
     var win = window.open(a.url, '_blank');
@@ -1302,8 +1338,8 @@
       delete el.dataset.confirm;
       toast(names[kind] || '');
       api('/api/power/' + kind, { method: 'POST', timeout: 25000 }).then(function (r) {
-        if (!r.ok) { toast(kind === 'windows' ? 'Windows\'a geçilemedi. Hiçbir şey değiştirilmedi.' : 'Olmadı. Tekrar deneyin.'); }
-      }).catch(function () { toast('Olmadı. Tekrar deneyin.'); });
+        if (!r.ok) { fail(kind === 'windows' ? 'Windows\'a geçilemedi. Hiçbir şey değiştirilmedi.' : 'Olmadı. Tekrar deneyin.'); }
+      }).catch(function () { fail('Olmadı. Tekrar deneyin.'); });
       return;
     }
     var msg = {
@@ -1380,6 +1416,10 @@
   }
 
   /* ---------- Toast ---------- */
+
+  // fail: something did not work (error sound). notice: something changed by itself (notify sound).
+  function fail(text) { toast(text); sfx('error'); }
+  function notice(text) { toast(text); sfx('notify'); }
 
   var toastTimer = null;
   function toast(text) {
@@ -1651,7 +1691,7 @@
         if (padShown === null) { padShown = pads > 0; }
         else if ((pads > 0) !== padShown) {
           padShown = pads > 0;
-          toast(padShown ? 'Kumanda bağlandı.' : 'Kumanda bağlantısı kesildi.');
+          notice(padShown ? 'Kumanda bağlandı.' : 'Kumanda bağlantısı kesildi.');
         }
       } else {
         updatePad(readPads().length > 0);
@@ -1712,7 +1752,7 @@
       if (padShown === null) { padShown = has; return; }
       if (has !== padShown) {
         padShown = has;
-        toast(has ? 'Kumanda bağlandı.' : 'Kumanda bağlantısı kesildi.');
+        notice(has ? 'Kumanda bağlandı.' : 'Kumanda bağlantısı kesildi.');
       }
     }, 1500);
   }
@@ -1733,8 +1773,8 @@
     if (padShown === null) { padShown = true; }
     padToastLater();
   });
-  window.addEventListener('online', function () { updateNet(); toast('İnternete bağlandı.'); });
-  window.addEventListener('offline', function () { updateNet(); toast('İnternet bağlantısı kesildi.'); });
+  window.addEventListener('online', function () { updateNet(); notice('İnternete bağlandı.'); });
+  window.addEventListener('offline', function () { updateNet(); notice('İnternet bağlantısı kesildi.'); });
 
   /* ---------- Start ---------- */
 
@@ -1808,6 +1848,7 @@
   }
   updateClock();
   setInterval(updateClock, 10000);
+  loadUiTheme();
   updateNet();
   updatePad(false);
   requestAnimationFrame(poll);

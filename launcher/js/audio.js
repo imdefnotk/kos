@@ -5,6 +5,9 @@
   chimes), so it is original and needs no music files. Each theme color plays
   in its own key.
 
+  The short UI sounds now come from sound files (js/uisound.js, audio/ui/).
+  The tones made here are only a fallback if those files are missing.
+
   To use your own music instead, put a file named ambient.mp3 (or ambient.ogg)
   in the launcher's audio folder. It then loops in place of the generated music.
 */
@@ -242,7 +245,7 @@
     wake: wake,
     setMusic: function (on) { musicOn = on; wake(); applyLevel(1.5); },
     setLevel: function (l) { if (LEVELS[l]) { level = l; applyLevel(0.6); } },
-    setUi: function (on) { uiOn = on; },
+    setUi: function (on) { uiOn = on; if (window.KOSUiSound) { KOSUiSound.setOn(on); } },
     setTheme: function (hex) {
       var r = KEYS[String(hex).toUpperCase()];
       root = typeof r === 'number' ? r : 50;
@@ -253,7 +256,15 @@
       applyLevel(on ? 0.8 : 2.5);
     },
     ui: function (kind) {
-      if (!uiOn || !ctx || ctx.state !== 'running') { return; }
+      if (!uiOn) { return; }
+      // The sound files (js/uisound.js) come first; the generated tones below
+      // are only used when a file could not be loaded.
+      if (window.KOSUiSound && KOSUiSound.play(kind)) { return; }
+      if (!ctx || ctx.state !== 'running') { return; }
+      if (kind === 'tab') { kind = 'move'; }
+      if (kind === 'launch' || kind === 'menu-open') { kind = 'open'; }
+      if (kind === 'toggle-on' || kind === 'toggle-off' || kind === 'notify') { kind = 'select'; }
+      if (kind === 'error' || kind === 'menu-close') { kind = 'back'; }
       var t = ctx.currentTime;
       var spec = {
         move: [[root + 36, 0, 0.05, 0.06]],

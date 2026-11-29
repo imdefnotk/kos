@@ -167,7 +167,35 @@ function loadHome() {
   homeLoaded = true;
   if (!homeLoadedAt) { homeLoadedAt = Date.now(); }
   showingWaiting = false;
-  win.loadURL(HOME_URL);
+  // After Yeni failed once this session, crash recovery goes straight to Klasik
+  win.loadURL(yeniFailed ? HOME_URL + '?klasik=1' : HOME_URL);
+}
+
+/* K.OS Home themes (Ayarlar > Ekran > Arayüz). The helper sends "/" to /yeni/
+   when Yeni is chosen. Yeni must call window.kos.homeReady() once it has drawn;
+   without that within YENI_READY_MS, or if its page crashes, K.OS Home falls
+   back to Klasik (HOME_URL?klasik=1) so the console is never left on a blank screen. */
+const YENI_READY_MS = 10000;
+let yeniFailed = false;
+let yeniTimer = null;
+
+function isYeniUrl(url) {
+  return String(url || '').startsWith(HOME_URL + 'yeni/');
+}
+
+function yeniFallback(why) {
+  clearTimeout(yeniTimer);
+  yeniTimer = null;
+  yeniFailed = true;
+  console.log('K.OS theme: Yeni failed (' + why + '), Klasik');
+  if (alive(win)) { win.loadURL(HOME_URL + '?klasik=1&yeni=hata'); }
+}
+
+function watchYeni(url) {
+  clearTimeout(yeniTimer);
+  yeniTimer = null;
+  if (!isYeniUrl(url)) { return; }
+  yeniTimer = setTimeout(() => yeniFallback('no ready signal in ' + YENI_READY_MS / 1000 + ' s'), YENI_READY_MS);
 }
 
 function maybeLoadHome() {
@@ -320,7 +348,12 @@ function createWindow() {
     }
   });
   wc.on('context-menu', (e) => e.preventDefault());
+  wc.on('did-navigate', (e, url) => watchYeni(url));
   wc.on('did-fail-load', (e, code, desc, url, isMainFrame) => {
+    if (isMainFrame && isYeniUrl(url) && code !== -3 && helperUp) {
+      yeniFallback('load error ' + code);
+      return;
+    }
     if (isMainFrame && url.startsWith(HOME_URL) && code !== -3) {
       // The helper went away: show the waiting screen and wait for it again
       homeLoaded = false;
@@ -330,7 +363,12 @@ function createWindow() {
     }
   });
   wc.on('render-process-gone', () => {
-    // The page crashed: start it again
+    // The page crashed: start it again (Klasik, if it was Yeni that crashed)
+    if (isYeniUrl(wc.getURL())) {
+      clearTimeout(yeniTimer);
+      yeniFailed = true;
+      console.log('K.OS theme: Yeni failed (page crashed), Klasik');
+    }
     setTimeout(() => {
       if (homeLoaded) {
         loadHome();
@@ -373,6 +411,14 @@ function createWindow() {
   }
   watchHelper();
 }
+
+ipcMain.on('kos-home-ready', (e) => {
+  if (alive(win) && e.sender === win.webContents && isYeniUrl(e.senderFrame && e.senderFrame.url)) {
+    clearTimeout(yeniTimer);
+    yeniTimer = null;
+    console.log('K.OS theme: Yeni ready');
+  }
+});
 
 ipcMain.on('kos-intro-done', (e) => {
   if (e.senderFrame && String(e.senderFrame.url).startsWith('file://')) {

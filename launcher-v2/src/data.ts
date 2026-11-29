@@ -1,0 +1,159 @@
+export type Game = {
+  appid: number;
+  name: string;
+  playtimeMin: number;
+  lastPlayed: number;
+  controller: "full" | "partial" | "none";
+  art: { portrait: string; hero: string; logo: string };
+};
+
+export type QuickMenuData = {
+  game: { appid: number; name: string; playtimeMin: number } | null;
+  webapps: string[];
+  sound: { volume: number; muted: boolean; outputs: { name: string; active: boolean }[] };
+  net: { online: boolean; wifi: string };
+  batteries: { name: string; percent: number }[];
+};
+
+export const games: Game[] = [
+  {
+    appid: 2215430,
+    name: "Ghost of Tsushima",
+    playtimeMin: 2544,
+    lastPlayed: 1762117200,
+    controller: "full",
+    art: {
+      portrait: "/api/art/2215430/portrait",
+      hero: "/api/art/2215430/hero",
+      logo: "/api/art/2215430/logo",
+    },
+  },
+  {
+    appid: 2322010,
+    name: "God of War Ragnarök",
+    playtimeMin: 1580,
+    lastPlayed: 1762030800,
+    controller: "full",
+    art: {
+      portrait: "/api/art/2322010/portrait",
+      hero: "/api/art/2322010/hero",
+      logo: "/api/art/2322010/logo",
+    },
+  },
+  {
+    appid: 1817070,
+    name: "Marvel’s Spider-Man",
+    playtimeMin: 2186,
+    lastPlayed: 1761944400,
+    controller: "full",
+    art: {
+      portrait: "/api/art/1817070/portrait",
+      hero: "/api/art/1817070/hero",
+      logo: "/api/art/1817070/logo",
+    },
+  },
+  {
+    appid: 2420110,
+    name: "Horizon Forbidden West",
+    playtimeMin: 1114,
+    lastPlayed: 1761858000,
+    controller: "full",
+    art: {
+      portrait: "/api/art/2420110/portrait",
+      hero: "/api/art/2420110/hero",
+      logo: "/api/art/2420110/logo",
+    },
+  },
+  {
+    appid: 1245620,
+    name: "ELDEN RING",
+    playtimeMin: 4712,
+    lastPlayed: 1761771600,
+    controller: "partial",
+    art: {
+      portrait: "/api/art/1245620/portrait",
+      hero: "/api/art/1245620/hero",
+      logo: "/api/art/1245620/logo",
+    },
+  },
+];
+
+export const apps = [
+  {
+    id: "netflix",
+    name: "Netflix",
+    mark: "N",
+    kind: "netflix",
+    installed: true,
+    description: "Bir sonraki hikâyene geç.",
+    needsNet: true,
+  },
+  {
+    id: "hbo",
+    name: "HBO Max",
+    mark: "HBO",
+    kind: "hbo",
+    installed: false,
+    description: "Sıra dışı hikâyeler, tek bir yerde.",
+    needsNet: true,
+  },
+  {
+    id: "xbox",
+    name: "Xbox Bulut Oyun",
+    mark: "X",
+    kind: "xbox",
+    installed: false,
+    description: "Yeni dünyalara konsolundan bağlan.",
+    needsNet: true,
+  },
+  {
+    id: "browser",
+    name: "İnternet",
+    mark: "",
+    kind: "browser",
+    installed: true,
+    description: "Dünyaya açılan penceren.",
+    needsNet: true,
+  },
+  {
+    id: "steam",
+    name: "Steam",
+    mark: "",
+    kind: "steam",
+    installed: true,
+    description: "Oyun arşivinin tamamı, elinin altında.",
+    needsNet: false,
+  },
+  {
+    id: "windows",
+    name: "Windows'a Geç",
+    mark: "",
+    kind: "windows",
+    installed: true,
+    description: "Masaüstüne kaldığın yerden devam et.",
+    needsNet: false,
+  },
+];
+
+export const quickMenuData: QuickMenuData = {
+  game: { appid: 2215430, name: "Ghost of Tsushima", playtimeMin: 2544 },
+  webapps: ["Steam"],
+  sound: {
+    volume: 72,
+    muted: false,
+    outputs: [
+      { name: "TV / HDMI", active: true },
+      { name: "Kumanda kulaklığı", active: false },
+    ],
+  },
+  net: { online: false, wifi: "Ev ağı" },
+  batteries: [{ name: "Kablosuz kumanda", percent: 85 }],
+};
+
+export const systemSample = {
+  profile: "Oyuncu 01",
+  version: "0.9.0",
+  storageUsedGB: 642.8,
+  storageTotalGB: 1000,
+  screenshots: 12,
+};

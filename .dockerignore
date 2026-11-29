@@ -1,0 +1,4 @@
+# Never send these to the image build
+**/node_modules
+launcher-v2/dist
+.git

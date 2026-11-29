@@ -1,0 +1,120 @@
+// K.OS Home (Yeni): real data from the K.OS Home helper, in the shapes this UI
+// uses (see data.ts). Every function answers null when the helper is not there
+// (Figma preview or a plain browser), so the screens can fall back to samples.
+
+import type { Game } from "./data";
+
+type HelperGame = {
+  appid: number;
+  name: string;
+  lastPlayed: number;
+  playtimeMin: number;
+  controller: string | null;
+};
+
+export type LiveLibrary = { steamFound: boolean; user: string; games: Game[] };
+
+export type LiveQuick = {
+  game: { appid: number; name: string; playtimeMin: number } | null;
+  webapps: { id: string; name: string }[];
+  sound: {
+    volume: number; // 0 to 100
+    muted: boolean;
+    outputs: { id: number; name: string; active: boolean }[];
+  } | null;
+  net: { online: boolean; wifi: string } | null;
+  batteries: { name: string; percent: number | null }[];
+  pads: number;
+};
+
+async function get<T>(path: string): Promise<T | null> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 6000);
+  try {
+    const response = await fetch(path, { cache: "no-store", signal: ctrl.signal });
+    if (!response.ok) return null;
+    const data = await response.json();
+    return data && data.ok ? (data as T) : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Steam's controller_support: "full", "partial", or nothing
+function controllerOf(value: string | null): Game["controller"] {
+  if (value === "full") return "full";
+  if (value === "partial") return "partial";
+  return "none";
+}
+
+export async function loadLibrary(): Promise<LiveLibrary | null> {
+  const data = await get<{ steamFound: boolean; user: string; games: HelperGame[] }>("/api/library");
+  if (!data) return null;
+  return {
+    steamFound: !!data.steamFound,
+    user: data.user || "",
+    games: (data.games || []).map((g) => ({
+      appid: g.appid,
+      name: g.name,
+      playtimeMin: g.playtimeMin || 0,
+      lastPlayed: g.lastPlayed || 0,
+      controller: controllerOf(g.controller),
+      art: {
+        portrait: `/api/art/${g.appid}/portrait`,
+        hero: `/api/art/${g.appid}/hero`,
+        logo: `/api/art/${g.appid}/logo`,
+      },
+    })),
+  };
+}
+
+export async function loadRunning(): Promise<{ appid: number; name: string } | null> {
+  const data = await get<{ appid: number | null; name: string }>("/api/running");
+  return data && data.appid ? { appid: data.appid, name: data.name || "" } : null;
+}
+
+type HelperQuick = {
+  game: { appid: number; name: string; playtimeMin: number } | null;
+  webapps: { id: string; name: string }[];
+  sound: {
+    volume: number | null;
+    muted: boolean;
+    outputs: { id: number; name: string; default: boolean }[];
+  } | null;
+  net: { type: string | null; name: string; online: string | null } | null;
+  batteries: { name: string; percent: number | null }[];
+  pads: unknown[];
+};
+
+export async function loadQuick(): Promise<LiveQuick | null> {
+  const q = await get<HelperQuick>("/api/quick");
+  if (!q) return null;
+  return {
+    game: q.game ? { appid: q.game.appid, name: q.game.name, playtimeMin: q.game.playtimeMin || 0 } : null,
+    webapps: q.webapps || [],
+    sound: q.sound
+      ? {
+          volume: Math.round((q.sound.volume ?? 0) * 100),
+          muted: !!q.sound.muted,
+          outputs: (q.sound.outputs || []).map((o) => ({ id: o.id, name: o.name, active: !!o.default })),
+        }
+      : null,
+    // nmcli connectivity: "full" means the internet works
+    net: q.net ? { online: q.net.online === "full", wifi: q.net.name || "" } : null,
+    batteries: q.batteries || [],
+    pads: (q.pads || []).length,
+  };
+}
+
+export async function loadUiTheme(): Promise<"klasik" | "yeni" | null> {
+  const data = await get<{ theme: string }>("/api/ui-theme");
+  return data ? (data.theme === "yeni" ? "yeni" : "klasik") : null;
+}
+
+// Tell the K.OS Home shell that Yeni has drawn its first screen. Without this,
+// the shell switches to Klasik after 10 seconds (shell/main.js, YENI_READY_MS).
+export function signalReady() {
+  window.kos?.homeReady?.();
+}

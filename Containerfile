@@ -10,6 +10,15 @@ ARG BASE_IMAGE=ghcr.io/ublue-os/bazzite-nvidia-open:stable
 FROM scratch AS ctx
 COPY build_files /
 
+# K.OS Home "Yeni" look (launcher-v2, React + Vite). Built here so nothing has to
+# be built by hand; only the finished files go into the image (see below).
+FROM docker.io/library/node:22-bookworm-slim AS ui
+WORKDIR /ui
+COPY launcher-v2/package.json launcher-v2/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY launcher-v2/ ./
+RUN npm run build
+
 FROM ${BASE_IMAGE}
 
 ARG KOS_TARGET=kos-nvidia
@@ -20,6 +29,8 @@ COPY system_files /
 
 # K.OS Home launcher (screens + helper). Private demo logos are never in GitHub, so they never get here.
 COPY launcher /usr/share/kos/home
+# K.OS Home "Yeni" (Ayarlar > Ekran > Arayüz), served by the helper at /yeni/
+COPY --from=ui /ui/dist /usr/share/kos/home/yeni
 
 # K.OS Home shell: the full screen K.OS Home program (Electron app, see shell/main.js)
 COPY shell /usr/share/kos/shell
