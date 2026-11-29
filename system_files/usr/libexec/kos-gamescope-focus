@@ -479,12 +479,22 @@ class Focus:
                     self.scr.set_number(root, "GAMESCOPE_VRR_ENABLED", 0)
                     log("VRR paused while the Quick Menu is open over K.OS Home")
             self.scr.set_number(self.menu, "_NET_WM_WINDOW_OPACITY", OPAQUE if cmd == "menu-show" else 0)
+            # gamescope only re-checks which overlay to draw when its focus is
+            # "dirty" (the opacity handler does not mark it). Over a game something
+            # always changes; over a still K.OS Home nothing did, so the Quick Menu
+            # stayed invisible (29 Nov test). Writing the base layer setting again
+            # (same value) makes gamescope re-check and redraw.
+            if self.target and self.target > 0:
+                self.scr.set_number(root, "GAMESCOPECTRL_BASELAYER_WINDOW", self.target)
             if cmd == "menu-hide" and self.vrr_saved is not None:
                 if self.vrr_saved not in ([], [0]):
                     self.scr.set_number(root, "GAMESCOPE_VRR_ENABLED", self.vrr_saved[0])
                 self.vrr_saved = None
             self.scr.flush()
             return "ok"
+        if cmd == "front":
+            # For the K.OS Home shell: is K.OS Home on screen, or a game / app?
+            return "home" if (not self.target or self.target < 0 or self.target == self.home) else "app"
         if cmd == "state":
             root = self.scr.root
             return json.dumps({
@@ -537,7 +547,7 @@ def daemon():
                     line = c.recv(256).decode("utf-8", "replace").strip()
                     focus.tick()
                     answer = focus.command(line)
-                    if line != "state":
+                    if line not in ("state", "front"):
                         log("command %s: %s" % (line, answer))
                     c.sendall((answer + "\n").encode())
                     c.close()

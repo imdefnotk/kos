@@ -348,7 +348,33 @@ function tellInput(line) {
 
 function alive(w) { return w && !w.isDestroyed(); }
 
+// gamescope test session: the keyboard focus does not always follow what is on
+// screen (29 Nov test: with HBO Max open in the background, K.OS Home was on
+// screen but Chrome kept the focus, so the Quick Menu acted as if over HBO).
+// There the K.OS focus helper, which decides what is shown, is asked instead.
+let gsFront = null; // 'home' | 'app' | null (not known yet)
+
+function watchGamescopeFront() {
+  setInterval(() => {
+    if (!fs.existsSync(FOCUS_SOCKET)) { return; }
+    const c = net.createConnection(FOCUS_SOCKET);
+    let data = '';
+    c.setEncoding('utf8');
+    c.setTimeout(1000, () => c.destroy());
+    c.on('connect', () => c.write('front\n'));
+    c.on('data', (d) => { data += d; });
+    c.on('end', () => {
+      const v = data.trim();
+      if ((v === 'home' || v === 'app') && v !== gsFront) { gsFront = v; updateUi(); }
+    });
+    c.on('error', () => {});
+  }, 250);
+}
+
 function homeInFront() {
+  if (GAMESCOPE && gsFront) {
+    return alive(win) && win.isVisible() && gsFront === 'home';
+  }
   return alive(win) && win.isVisible() && win.isFocused();
 }
 
@@ -672,6 +698,7 @@ app.whenReady().then(() => {
   startLink();
   // Load the Quick Menu in the background, so the Xbox button opens it at once
   setTimeout(() => { if (!menuWin && homeLoaded) { createMenuWindow(); } }, 4000);
+  if (GAMESCOPE) { watchGamescopeFront(); }
   setInterval(() => { if (!menuWin && homeLoaded) { createMenuWindow(); } }, 10000);
   // Safety net: check once a second who is in front, in case a focus change
   // was missed (the controller must never stay stuck on K.OS behind a game)
