@@ -36,7 +36,7 @@
 'use strict';
 
 const { app, BrowserWindow, Menu, ipcMain, screen } = require('electron');
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
 const fs = require('fs');
 const http = require('http');
 const net = require('net');
@@ -58,7 +58,7 @@ const DEV = process.env.KOS_DEV === '1';
 // on top of the game, so the game never loses focus.
 const GAMESCOPE = process.env.KOS_GAMESCOPE === '1';
 const FOCUS_SOCKET = path.join(process.env.XDG_RUNTIME_DIR || '/tmp', 'kos-focus.sock');
-const INTRO_MAX_MS = 19000; // never wait longer than this for the intro (10 s video + up to 5 s wait under gamescope)
+const INTRO_MAX_MS = 22000; // never wait longer than this for the intro (10 s video + up to 6 s wait + one restart under gamescope)
 
 // Sound may start without a button press (home music, intro video)
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -89,6 +89,7 @@ let showingWaiting = false;
 
 function quitNow() {
   quitting = true;
+  stopScreenWatch();
   try { fs.unlinkSync(SOCKET); } catch (e) { /* already gone */ }
   app.exit(0);
 }
@@ -192,9 +193,64 @@ async function watchHelper() {
   }
 }
 
+// Screen events (round 10, two-monitor fix). gamescope drives only the main
+// screen; the second monitor then goes to sleep and can briefly disconnect,
+// and gamescope may blank the main screen while it checks the screens again.
+// The kernel reports every such change as a "drm" event. They are written to
+// the log ("K.OS intro: screen event") and passed to the intro page, which
+// waits until the screens are calm before the video starts.
+let screenWatch = null;
+let lastScreenEventAt = 0;
+let screenEventCount = 0;
+function screenConnectors() {
+  // For the log: every screen connector the graphics card has, and its state
+  try {
+    return fs.readdirSync('/sys/class/drm').filter((n) => /^card\d+-/.test(n)).map((n) => {
+      const read = (f) => { try { return fs.readFileSync(path.join('/sys/class/drm', n, f), 'utf8').trim(); } catch (e) { return '?'; } };
+      return n.replace(/^card\d+-/, '') + ' ' + read('status') + '/' + read('enabled');
+    }).join(', ');
+  } catch (e) {
+    return '(unknown)';
+  }
+}
+function startScreenWatch() {
+  if (!GAMESCOPE || introDone || screenWatch) { return; }
+  console.log('K.OS intro: screens at start: ' + screenConnectors());
+  try {
+    screenWatch = spawn('udevadm', ['monitor', '--kernel', '--subsystem-match=drm'], { stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch (e) {
+    console.log('K.OS intro: cannot watch screen events (' + e.message + ')');
+    return;
+  }
+  screenWatch.on('error', (e) => { console.log('K.OS intro: cannot watch screen events (' + e.message + ')'); screenWatch = null; });
+  let rest = '';
+  screenWatch.stdout.on('data', (chunk) => {
+    rest += chunk.toString();
+    const lines = rest.split('\n');
+    rest = lines.pop();
+    for (const line of lines) {
+      if (!/^KERNEL\[/.test(line)) { continue; }
+      lastScreenEventAt = Date.now();
+      screenEventCount++;
+      console.log('K.OS intro: screen event #' + screenEventCount + ': ' + line.replace(/\s+/g, ' ').trim() + ' | screens now: ' + screenConnectors());
+      if (win && !win.isDestroyed() && !introDone) {
+        win.webContents.executeJavaScript('window.kosScreenEvent && window.kosScreenEvent(0)').catch(() => {});
+      }
+    }
+  });
+}
+function stopScreenWatch() {
+  if (screenWatch) {
+    try { screenWatch.kill(); } catch (e) { /* already gone */ }
+    screenWatch = null;
+    console.log('K.OS intro: screen events during the intro: ' + screenEventCount);
+  }
+}
+
 function finishIntro() {
   if (!introDone) {
     introDone = true;
+    stopScreenWatch();
     maybeLoadHome();
   }
 }
@@ -303,6 +359,12 @@ function createWindow() {
     win.webContents.on('console-message', (e, level, message) => {
       const m = String((e && e.message) || message || '');
       if (m.startsWith('K.OS intro:')) { console.log(m); }
+    });
+    // Screen events that came before the intro page was ready
+    win.webContents.once('did-finish-load', () => {
+      if (lastScreenEventAt && !introDone) {
+        win.webContents.executeJavaScript('window.kosScreenEvent && window.kosScreenEvent(' + (Date.now() - lastScreenEventAt) + ')').catch(() => {});
+      }
     });
     win.loadFile(path.join(__dirname, 'intro.html'), Object.keys(query).length ? { query } : undefined);
     setTimeout(finishIntro, INTRO_MAX_MS);
@@ -717,6 +779,7 @@ ipcMain.on('kos-menu', (e, action, arg) => {
 });
 
 app.whenReady().then(() => {
+  startScreenWatch();
   createWindow();
   startLink();
   // Load the Quick Menu in the background, so the Xbox button opens it at once

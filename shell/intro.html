@@ -38,32 +38,70 @@
   function start() {
     if (start.called) { return; }
     start.called = true;
-    report('start (ready state ' + v.readyState + ')');
+    report('start (ready state ' + v.readyState + ', screen events ' + (typeof screenEvents === 'number' ? screenEvents : 0) + ')');
     setTimeout(function () { report('1 s after start'); }, 1000);
     shownAt = Date.now();
     var p = v.play();
     if (p && p.catch) { p.catch(done); }
   }
-  // ?wait=ms (gamescope test session): start once the window has focus (it is
-  // on screen then) plus that many milliseconds for the monitor. Never waits
-  // more than 4 seconds. Without it the video starts right away, as before.
+  // ?wait=ms (gamescope session): start once the window has focus (it is on
+  // screen then) plus that many milliseconds, enough of the video is decoded,
+  // AND the screens have been calm for SETTLE_MS. Without ?wait the video
+  // starts right away, as before.
+  //
+  // Screens calm (round 10, two-monitor fix): gamescope drives only the main
+  // screen, so the second monitor loses its picture, goes to sleep and
+  // briefly disconnects. gamescope then checks the screens again and the main
+  // screen can blank for a moment, right when the intro starts (start cut,
+  // no glitch, no first K.). The shell watches the kernel's screen events and
+  // calls kosScreenEvent() for each one. The video waits until there has been
+  // no screen event for SETTLE_MS. If one comes in the first 2 s of the video,
+  // it goes back to the start once (that part was lost on a dark screen).
+  var SETTLE_MS = 1500;
+  var MAX_WAIT_MS = 6000;   // never wait longer than this before starting
+  var lastScreenEvent = 0;
+  var screenEvents = 0;
+  var restarts = 0;
+  window.kosScreenEvent = function (msAgo) {
+    var at = Date.now() - (parseInt(msAgo, 10) || 0);
+    if (at > lastScreenEvent) { lastScreenEvent = at; }
+    screenEvents++;
+    var playingNow = start.called && !v.paused;
+    report('screen event #' + screenEvents + (msAgo ? ' (' + msAgo + ' ms before the page)' : '') + (playingNow ? ' while playing' : ' before start'));
+    if (playingNow && v.currentTime < 2 && restarts < 1) {
+      restarts++;
+      v.pause();
+      v.currentTime = 0;
+      start.called = false;
+      report('back to the start, waiting for calm screens');
+      waitAndStart(Date.now() + 3000);
+    }
+  };
+  function calm() { return Date.now() - lastScreenEvent >= SETTLE_MS; }
   var wait = parseInt(params.get('wait') || '0', 10);
+  var onScreen = false;
+  var buffered = false;
+  function waitAndStart(deadline) {
+    (function check() {
+      if (finished || start.called) { return; }
+      if (onScreen && buffered && calm()) { start(); return; }
+      if (Date.now() >= deadline) {
+        report('waited the longest allowed (on screen ' + onScreen + ', decoded ' + buffered + ', screens calm ' + calm() + ')');
+        start();
+        return;
+      }
+      setTimeout(check, 100);
+    })();
+  }
   if (!wait) {
     start();
   } else {
-    // Two things must be true before the video starts: K.OS Home is on screen
-    // (focus + "wait" ms), and enough of the video is decoded to play without
-    // skipping. The intro is native 4K; without the second check its first
-    // second (the opening glitch) was skipped (29 Nov test video).
     v.preload = 'auto';
-    var onScreen = false;
-    var buffered = false;
-    var tryStart = function () { if (onScreen && buffered) { start(); } };
-    v.addEventListener('canplaythrough', function () { buffered = true; tryStart(); }, { once: true });
+    v.addEventListener('canplaythrough', function () { buffered = true; }, { once: true });
     v.load();
-    var go = function () { setTimeout(function () { onScreen = true; tryStart(); }, wait); };
+    var go = function () { setTimeout(function () { onScreen = true; }, wait); };
     if (document.hasFocus()) { go(); } else { window.addEventListener('focus', go, { once: true }); }
-    setTimeout(start, 5000);  // never wait longer than this
+    waitAndStart(Date.now() + MAX_WAIT_MS);
   }
   // Skip with Enter, Escape or Space, or any controller button (after the first second)
   document.addEventListener('keydown', function (ev) {

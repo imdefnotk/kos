@@ -58,10 +58,16 @@ def restore():
 MAIN_FILE = os.path.join(os.path.dirname(OFF_LIST), "main-display")
 
 
+# Real screen connector names (DP-1, HDMI-A-1, eDP-1, DVI-D-1 ...). Inside
+# gamescope the tools only see gamescope's own made-up screen, and that name
+# must never replace the real one (gamescope would then pick any screen).
+CONNECTOR_PREFIXES = ("DP-", "HDMI-", "eDP-", "DVI-", "VGA-", "USB-C-", "DSI-")
+
+
 def remember_main(name):
     """Writes the main display's name (like DP-1) for the gamescope session,
     which has no KDE display settings and must be told which screen to use."""
-    if not name:
+    if not name or not str(name).startswith(CONNECTOR_PREFIXES):
         return
     try:
         os.makedirs(os.path.dirname(MAIN_FILE), exist_ok=True)
@@ -73,6 +79,11 @@ def remember_main(name):
 
 def main():
     dry = "--dry-run" in sys.argv
+    if os.environ.get("KOS_GAMESCOPE") == "1" and "--restore" not in sys.argv:
+        # gamescope already uses only the main screen (--prefer-output) and
+        # has no KDE display settings: nothing to do, and nothing to remember
+        print("gamescope session: gamescope uses the main display only, nothing to do")
+        return 0
     if "--restore" in sys.argv:
         return restore()
     if not shutil.which("kscreen-doctor"):
