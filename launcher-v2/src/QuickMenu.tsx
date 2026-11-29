@@ -1,235 +1,431 @@
-import { useEffect, useState } from "react";
+// K.OS Quick Menu (Yeni), opened over a game or app with the Xbox button.
+// Runs in the shell's see-through Quick Menu window (shell/main.js loads
+// menu.html; the helper sends it here when the Yeni look is chosen).
+// The window never takes keyboard focus under gamescope, so this screen keeps
+// its own "selected" state instead of using browser focus.
+
+import { useEffect, useRef, useState } from "react";
 import * as actions from "./actions";
-import { quickMenuData } from "./data";
-import { useNavigation } from "./navigation";
-import { Art, FocusButton, Icon, PowerMenu, formatPlaytime } from "./ui";
+import { loadQuick, type LiveQuick } from "./live";
+import { subscribeInput, type InputAction } from "./input";
 import { playSound } from "./sound";
+import { readProfile } from "./profile";
+import { Icon, type IconName } from "./ui";
+import { T } from "./strings";
 
-type Panel = "volume" | "output" | "power" | null;
+type Control = "home" | "capture" | "sound" | "mic" | "controller" | "net" | "downloads" | "power";
+type Zone = "now" | "panel" | "bar";
+type Item = {
+  id: string;
+  label: string;
+  detail?: string;
+  on?: boolean;
+  slider?: number; // volume 0 to 100
+  confirm?: boolean; // needs a second A
+  run?: () => void;
+};
+
+const CONTROLS: { id: Control; label: string; icon: IconName }[] = [
+  { id: "home", label: "Ana Ekran", icon: "home" },
+  { id: "capture", label: "Ekran görüntüsü", icon: "capture" },
+  { id: "sound", label: "Ses", icon: "volume" },
+  { id: "mic", label: "Mikrofon", icon: "mic" },
+  { id: "controller", label: "Kumanda", icon: "controller" },
+  { id: "net", label: "İnternet", icon: "wifi" },
+  { id: "downloads", label: "İndirmeler", icon: "download" },
+  { id: "power", label: "Güç", icon: "power" },
+];
+
+const shell = () => window.kos;
+// The close sound plays once, at the press (B) or when the shell hides the menu
+let closeSoundAt = 0;
+const closeSound = () => {
+  if (Date.now() - closeSoundAt > 800) playSound("menu-close");
+  closeSoundAt = Date.now();
+};
+const close = () => shell()?.menu?.("close");
+const goHome = () => shell()?.menu?.("home");
+
 export default function QuickMenu() {
-  const [panel, setPanel] = useState<Panel>(null);
-  const [volume, setVolume] = useState(quickMenuData.sound.muted ? 0 : quickMenuData.sound.volume);
-  const [output, setOutput] = useState(
-    quickMenuData.sound.outputs.find((item) => item.active)!.name,
-  );
-  const [toast, setToast] = useState("");
-  const noGame = new URLSearchParams(window.location.search).get("state") === "empty";
-  const game = noGame ? null : quickMenuData.game;
-  const scope = panel ? `quick-${panel}` : "quick";
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(""), 3200);
-    return () => clearTimeout(timer);
-  }, [toast]);
-  const notify = (message: string) => setToast(message);
-  const changeVolume = (value: number) => {
-    const next = Math.max(0, Math.min(100, value));
-    setVolume(next);
-    actions.setVolume(next);
-  };
-  useNavigation(
-    scope,
-    panel ?? "",
-    (action) => {
-      if (action === "B") {
-        playSound("back");
-        if (panel) setPanel(null);
-        else {
-          game ? actions.resumeGame() : actions.goHome();
-          notify("Menüyü kapatma isteği gönderildi. Sistem bağlantısı bekleniyor.");
-        }
-        return true;
-      }
-      if (action === "MENU") {
-        setPanel(panel === "power" ? null : "power");
-        return true;
-      }
-      return false;
-    },
-    panel === "power"
-      ? "power-sleep"
-      : panel === "volume"
-        ? "quick-volume-minus"
-        : panel === "output"
-          ? "quick-output-0"
-          : "quick-game",
-  );
+  const [open, setOpen] = useState(!window.kos?.onMenu); // a plain browser shows it at once
+  const [q, setQ] = useState<LiveQuick | null>(null);
+  const [control, setControl] = useState<Control>("sound");
+  const [zone, setZone] = useState<Zone>("now");
+  const [nowIndex, setNowIndex] = useState(0);
+  const [panelIndex, setPanelIndex] = useState(0);
+  const [armed, setArmed] = useState("");
+  const [message, setMessage] = useState("");
+  const [time, setTime] = useState(new Date());
 
-  return (
-    <main className="quick-shell">
-      {panel && (
-        <section
-          className={`quick-popup ${panel === "power" ? "quick-power" : ""}`}
-          data-scope={scope}
-          role="dialog"
-          aria-modal="true"
-          aria-label={panel === "power" ? "Güç" : panel === "volume" ? "Ses düzeyi" : "Ses çıkışı"}
-        >
-          <header>
-            <h2>{panel === "power" ? "Güç" : panel === "volume" ? "Ses düzeyi" : "Ses çıkışı"}</h2>
-            <FocusButton
-              id="quick-panel-back"
-              className="dialog-close"
-              aria-label="Geri"
-              onClick={() => setPanel(null)}
-            >
-              <Icon name="close" />
-            </FocusButton>
-          </header>
-          {panel === "power" && <PowerMenu notify={notify} />}
-          {panel === "volume" && (
-            <div className="quick-volume-editor">
-              <FocusButton
-                id="quick-volume-minus"
-                className="adjust-button"
-                aria-label="Sesi azalt"
-                onClick={() => changeVolume(volume - 5)}
-              >
-                −
-              </FocusButton>
-              <div>
-                <strong>%{volume}</strong>
-                <div className="volume-track">
-                  <span style={{ width: `${volume}%` }} />
-                </div>
-              </div>
-              <FocusButton
-                id="quick-volume-plus"
-                className="adjust-button"
-                aria-label="Sesi artır"
-                onClick={() => changeVolume(volume + 5)}
-              >
-                +
-              </FocusButton>
-            </div>
-          )}
-          {panel === "output" && (
-            <div className="option-list">
-              {quickMenuData.sound.outputs.map((item, index) => (
-                <FocusButton
-                  id={`quick-output-${index}`}
-                  key={item.name}
-                  onClick={() => {
-                    setOutput(item.name);
-                    actions.setOutput(item.name);
-                    setPanel(null);
-                  }}
-                >
-                  <Icon name={index === 0 ? "screen" : "headphones"} />
-                  {item.name}
-                  {output === item.name && <Icon name="check" />}
-                </FocusButton>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-      <section className="quick-dock" data-scope="quick" inert={!!panel} aria-label="Hızlı Menü">
-        <FocusButton
-          id="quick-game"
-          className="quick-current"
-          onClick={() => {
-            if (game) {
-              actions.resumeGame();
-              notify("Oyuna dönüş isteği gönderildi.");
-            } else {
-              actions.goHome();
-              notify("Ana ekran isteği gönderildi.");
+  const refresh = async () => {
+    const result = await loadQuick();
+    if (result) setQ(result);
+  };
+  const say = (text: string, error = false) => {
+    setMessage(text);
+    if (error) playSound("error");
+  };
+
+  // What the player is in: a game, a web app, or nothing
+  const game = q?.game ?? null;
+  const webapp = !game && q?.webapps.length ? q.webapps[0] : null;
+  const nowButtons: { id: string; label: string; primary?: boolean; run: () => void }[] = game
+    ? [
+        { id: "resume", label: "Oyuna dön", primary: true, run: close },
+        { id: "home", label: "Ana Ekran", run: goHome },
+        { id: "steam", label: "Steam katmanı", run: () => shell()?.menu?.("keys", "KEY_LEFTSHIFT+KEY_TAB") },
+        {
+          id: "quit",
+          label: "Oyunu kapat",
+          run: async () => {
+            const result = await actions.closeGame();
+            say(result.ok ? T.closing : T.closeFailed, !result.ok);
+          },
+        },
+      ]
+    : webapp
+      ? [
+          { id: "resume", label: `${webapp.name} uygulamasına dön`, primary: true, run: close },
+          { id: "home", label: "Ana Ekran", run: goHome },
+          {
+            id: "quit",
+            label: "Uygulamayı kapat",
+            run: async () => {
+              const result = await actions.closeWebapp(webapp.id);
+              say(result.ok ? `${webapp.name} kapatılıyor...` : "Kapatılamadı.", !result.ok);
+              if (result.ok) setTimeout(close, 700);
+            },
+          },
+        ]
+      : [{ id: "home", label: "Ana Ekran", primary: true, run: goHome }];
+
+  const sound = q?.sound ?? null;
+  const panel: { title: string; value?: string; items: Item[]; note?: string } = (() => {
+    switch (control) {
+      case "sound":
+        if (!sound) return { title: "Ses", items: [], note: "Ses ayarları bulunamadı." };
+        return {
+          title: "Ses",
+          value: sound.muted ? "Kapalı" : String(sound.volume),
+          items: [
+            { id: "volume", label: "Ses düzeyi", slider: sound.volume },
+            {
+              id: "mute",
+              label: sound.muted ? "Sesi aç" : "Sesi kapat",
+              run: async () => {
+                await actions.soundChange({ mute: "toggle" });
+                refresh();
+              },
+            },
+            ...sound.outputs.map((output) => ({
+              id: `out-${output.id}`,
+              label: output.name,
+              on: output.active,
+              run: async () => {
+                const result = await actions.setOutput(output.id);
+                say(result.ok ? T.outputChanged(output.name) : T.outputFailed, !result.ok);
+                refresh();
+              },
+            })),
+          ],
+        };
+      case "mic":
+        return q?.mic
+          ? {
+              title: "Mikrofon",
+              value: q.mic.muted ? "Kapalı" : "Açık",
+              items: [
+                {
+                  id: "mic",
+                  label: q.mic.muted ? "Mikrofonu aç" : "Mikrofonu kapat",
+                  run: async () => {
+                    await actions.soundChange({ micMute: "toggle" });
+                    refresh();
+                  },
+                },
+              ],
             }
-          }}
-        >
-          {game ? (
-            <Art src={`/api/art/${game.appid}/portrait`} name={game.name} />
-          ) : (
-            <span className="quick-empty-icon">
-              <Icon name="controller" />
-            </span>
-          )}
+          : { title: "Mikrofon", items: [], note: "Mikrofon bulunamadı." };
+      case "controller":
+        return {
+          title: "Kumanda",
+          value: q ? `${q.pads || 0} bağlı` : "",
+          items: [],
+          note: q?.batteries.length
+            ? q.batteries.map((b) => `${b.name}: ${b.percent === null ? "pil bilgisi yok" : `%${b.percent}`}`).join("\n")
+            : "Pil bilgisi yok. Düzen ve tuş ayarları Ana Ekran > Ayarlar > Kumanda'da.",
+        };
+      case "net":
+        return {
+          title: "İnternet",
+          value: q?.net ? (q.net.online ? "Bağlı" : "Bağlı değil") : "",
+          items: [],
+          note: q?.net?.online ? `${q.net.wifi || "Kablolu ağ"} üzerinden bağlısın.` : "İnternet bağlantısı yok. Çevrimdışı oyunların oynanabilir.",
+        };
+      case "downloads":
+        return {
+          title: "İndirmeler",
+          items: [],
+          note: q?.downloads.length
+            ? q.downloads.map((d) => `${d.name}  %${d.percent}`).join("\n")
+            : "Şu an indirilen bir şey yok.",
+        };
+      case "power":
+        return {
+          title: "Güç",
+          items: (["sleep", "restart", "off", "windows"] as const).map((kind) => ({
+            id: `power-${kind}`,
+            label: { sleep: "Uyku", restart: "Yeniden Başlat", off: "Kapat", windows: "Windows'a Geç" }[kind],
+            detail: armed === `power-${kind}` ? "Onaylamak için tekrar A" : undefined,
+            confirm: true, // mid-game, every power action asks twice
+            run: async () => {
+              say(T.power[kind]);
+              if (kind === "sleep") close();
+              const result = await actions.power(kind);
+              if (!result.ok) say(kind === "windows" ? T.windowsFailed : T.powerFailed, true);
+            },
+          })),
+        };
+      case "home":
+        return { title: "Ana Ekran", items: [], note: "A ile K.OS Ana Ekran'a geç. Oyunun arkada açık kalır." };
+      case "capture":
+        return { title: "Ekran görüntüsü", items: [], note: "A ile menü kapanır ve ekranın görüntüsü kaydedilir." };
+    }
+  })();
+
+  // Keep the latest state for the input listener (it is registered once)
+  const live = useRef({ zone, nowIndex, panelIndex, control, nowButtons, panel, armed, open, sound });
+  live.current = { zone, nowIndex, panelIndex, control, nowButtons, panel, armed, open, sound };
+
+  const runBar = (id: Control) => {
+    if (id === "home") goHome();
+    else if (id === "capture") {
+      close();
+      setTimeout(() => actions.screenshot(), 350);
+    }
+  };
+
+  useEffect(() => {
+    const setProfile = () => (document.documentElement.dataset.profile = readProfile());
+    setProfile();
+    window.addEventListener("storage", setProfile);
+    const show = () => {
+      setProfile();
+      setOpen(true);
+      setZone("now");
+      setNowIndex(0);
+      setPanelIndex(0);
+      setArmed("");
+      setMessage("");
+      setTime(new Date());
+      playSound("menu-open");
+      refresh();
+    };
+    window.kos?.onMenu?.((what) => {
+      if (what === "show") show();
+      else {
+        setOpen((was) => {
+          if (was) closeSound();
+          return false;
+        });
+      }
+    });
+    if (!window.kos?.onMenu) show();
+    else refresh(); // data ready before the first press
+    const timer = setInterval(() => {
+      if (live.current.open) {
+        refresh();
+        setTime(new Date());
+      }
+    }, 2000);
+    const stop = subscribeInput((action: InputAction) => {
+      const s = live.current;
+      if (!s.open) return;
+      const index = CONTROLS.findIndex((c) => c.id === s.control);
+      const moveControl = (step: number) => {
+        const next = CONTROLS[(index + step + CONTROLS.length) % CONTROLS.length].id;
+        setControl(next);
+        setPanelIndex(0);
+        setArmed("");
+        playSound("tab");
+      };
+      const items = s.panel.items;
+      const item = items[Math.min(s.panelIndex, items.length - 1)];
+      if (action === "B" || action === "VIEW") {
+        if (s.armed) {
+          setArmed("");
+          playSound("back");
+        } else {
+          closeSound();
+          close();
+        }
+        return;
+      }
+      if (action === "LB") return moveControl(-1);
+      if (action === "RB") return moveControl(1);
+      if (action === "A" || action === "MENU") {
+        if (s.zone === "now") {
+          playSound("select");
+          s.nowButtons[s.nowIndex]?.run();
+        } else if (s.zone === "bar") {
+          if (s.control === "home" || s.control === "capture") {
+            playSound("select");
+            runBar(s.control);
+          } else if (items.length) {
+            playSound("select");
+            setZone("panel");
+          }
+        } else if (item?.run) {
+          if (item.confirm && s.armed !== item.id) {
+            setArmed(item.id);
+            playSound("select");
+            return;
+          }
+          setArmed("");
+          playSound("select");
+          item.run();
+        }
+        return;
+      }
+      // Directions
+      if (s.zone === "panel" && item?.slider !== undefined && (action === "LEFT" || action === "RIGHT")) {
+        const next = Math.max(0, Math.min(100, item.slider + (action === "RIGHT" ? 5 : -5)));
+        setQ((prev) => (prev && prev.sound ? { ...prev, sound: { ...prev.sound, volume: next } } : prev));
+        actions.setVolume(next);
+        playSound("move");
+        return;
+      }
+      setArmed("");
+      if (s.zone === "now") {
+        if (action === "UP" && s.nowIndex > 0) setNowIndex(s.nowIndex - 1);
+        else if (action === "DOWN" && s.nowIndex < s.nowButtons.length - 1) setNowIndex(s.nowIndex + 1);
+        else if (action === "DOWN" || (action === "RIGHT" && !items.length)) setZone("bar");
+        else if (action === "RIGHT" && items.length) setZone("panel");
+        else return;
+      } else if (s.zone === "panel") {
+        if (action === "UP" && s.panelIndex > 0) setPanelIndex(s.panelIndex - 1);
+        else if (action === "DOWN" && s.panelIndex < items.length - 1) setPanelIndex(s.panelIndex + 1);
+        else if (action === "DOWN") setZone("bar");
+        else if (action === "LEFT") setZone("now");
+        else return;
+      } else {
+        if (action === "LEFT") return moveControl(-1);
+        if (action === "RIGHT") return moveControl(1);
+        if (action === "UP") setZone(items.length ? "panel" : "now");
+        else return;
+      }
+      playSound("move");
+    });
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("storage", setProfile);
+      if (typeof stop === "function") stop();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => setMessage(""), 3000);
+    return () => clearTimeout(timer);
+  }, [message]);
+
+  const battery = q?.batteries[0]?.percent ?? null;
+  return (
+    <main className={`qm ${open ? "is-open" : ""}`} aria-hidden={!open}>
+      <div className="qm-shade" />
+      <div className="qm-clock">
+        <span>{time.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</span>
+        {battery !== null && (
           <span>
-            <span className="eyebrow">{game ? "ŞİMDİ OYNUYORSUN" : "K.OS"}</span>
-            <strong>{game?.name ?? "Açık oyun yok"}</strong>
-            <small>
-              {game ? (
-                <>
-                  <span className="live-dot" />
-                  {formatPlaytime(game.playtimeMin)}
-                  <span className="quick-resume">
-                    Oyuna dön
-                    <Icon name="chevron" />
+            <Icon name="controller" />%{battery}
+          </span>
+        )}
+      </div>
+      <section className="qm-sheet" aria-label="Hızlı Menü">
+        <div className="qm-kicker">
+          <span className="k-ping" aria-hidden="true" />
+          HIZLI MENÜ
+        </div>
+        <div className="qm-row">
+          <div className="qm-now">
+            {game && <img src={`/api/art/${game.appid}/portrait`} alt="" />}
+            <div className="qm-now-body">
+              <div>
+                <div className="qm-label">{game ? "ŞU AN OYNANIYOR" : webapp ? "ŞU AN AÇIK" : "K.OS"}</div>
+                <h2>{game ? game.name : webapp ? webapp.name : "Açık bir şey yok"}</h2>
+              </div>
+              <div className="qm-now-buttons">
+                {nowButtons.map((button, index) => (
+                  <span
+                    key={button.id}
+                    className={`qm-btn ${button.primary ? "is-primary" : ""} ${zone === "now" && nowIndex === index ? "is-active" : ""}`}
+                  >
+                    {button.primary && <Icon name={game ? "play" : "home"} />}
+                    {button.label}
                   </span>
-                </>
-              ) : (
-                "Yeni bir dünyaya hazır mısın?"
-              )}
-            </small>
-          </span>
-        </FocusButton>
-        <div className="quick-separator" />
-        <FocusButton
-          id="quick-volume"
-          className="quick-control quick-volume"
-          onClick={() => setPanel("volume")}
-        >
-          <span className="quick-control-label">
-            <Icon name="volume" />
-            Ses düzeyi<strong>%{volume}</strong>
-          </span>
-          <div className="volume-track">
-            <span style={{ width: `${volume}%` }} />
+                ))}
+              </div>
+            </div>
           </div>
-          <span className="quick-control-note">{volume === 0 ? "Sessiz" : "Ana ses"}</span>
-        </FocusButton>
-        <FocusButton id="quick-output" className="quick-control" onClick={() => setPanel("output")}>
-          <Icon name="headphones" />
-          <strong>Ses çıkışı</strong>
-          <small>{output}</small>
-        </FocusButton>
-        <div
-          className="quick-battery"
-          aria-label={`Örnek kumanda pili yüzde ${quickMenuData.batteries[0].percent}`}
-        >
-          <Icon name="controller" />
-          <strong>%{quickMenuData.batteries[0].percent}</strong>
-          <small>Örnek pil</small>
+
+          <div className="qm-panel">
+            <div className="qm-panel-head">
+              <h2>{panel.title}</h2>
+              {panel.value && <strong>{panel.value}</strong>}
+            </div>
+            {panel.items.map((item, index) =>
+              item.slider !== undefined ? (
+                <div
+                  key={item.id}
+                  className={`qm-slider ${zone === "panel" && panelIndex === index ? "is-active" : ""}`}
+                  aria-label={`${item.label} yüzde ${item.slider}`}
+                >
+                  <i style={{ width: `${item.slider}%` }} />
+                  <Icon name="volume" />
+                  {zone === "panel" && panelIndex === index && <small>Sol / sağ: değiştir</small>}
+                </div>
+              ) : (
+                <div
+                  key={item.id}
+                  className={`qm-item ${zone === "panel" && panelIndex === index ? "is-active" : ""} ${armed === item.id ? "is-armed" : ""}`}
+                >
+                  <span>
+                    {item.label}
+                    {item.detail && <small>{item.detail}</small>}
+                  </span>
+                  {item.on && <Icon name="check" />}
+                </div>
+              ),
+            )}
+            {panel.note && <p className="qm-note">{panel.note}</p>}
+          </div>
         </div>
-        <div className="quick-separator" />
-        <FocusButton
-          id="quick-screenshot"
-          className="quick-control quick-small"
-          onClick={() => {
-            actions.screenshot();
-            notify("Ekran görüntüsü isteği gönderildi.");
-          }}
-        >
-          <Icon name="capture" />
-          <strong>Ekran görüntüsü</strong>
-        </FocusButton>
-        <FocusButton
-          id="quick-home"
-          className="quick-control quick-small"
-          onClick={() => {
-            actions.goHome();
-            notify("Ana ekran isteği gönderildi.");
-          }}
-        >
-          <Icon name="home" />
-          <strong>Ana Ekran</strong>
-        </FocusButton>
-        <FocusButton
-          id="quick-power"
-          className="quick-control quick-small"
-          onClick={() => setPanel("power")}
-        >
-          <Icon name="power" />
-          <strong>Güç</strong>
-        </FocusButton>
+
+        <div className="qm-bottom">
+          <nav className="qm-bar" aria-label="Hızlı kontroller">
+            {CONTROLS.map((item) => (
+              <span
+                key={item.id}
+                className={`qm-control ${control === item.id ? "is-current" : ""} ${zone === "bar" && control === item.id ? "is-active" : ""}`}
+              >
+                <Icon name={item.id === "mic" && q?.mic?.muted ? "micOff" : item.icon} />
+                {control === item.id && <b>{item.label}</b>}
+              </span>
+            ))}
+          </nav>
+          <div className="qm-hints">
+            <span><b className="pad-key">A</b>Seç</span>
+            <span><b className="pad-key">B</b>{game ? "Oyuna dön" : "Kapat"}</span>
+            <span><b className="pad-shoulder">LB</b><b className="pad-shoulder">RB</b>Kontrol</span>
+          </div>
+        </div>
+        {message && (
+          <div className="qm-message" role="status">
+            <span className="k-ping" aria-hidden="true" />
+            {message}
+          </div>
+        )}
       </section>
-      {toast && (
-        <div className="quick-toast" role="status">
-          <Icon name="info" />
-          {toast}
-        </div>
-      )}
     </main>
   );
 }

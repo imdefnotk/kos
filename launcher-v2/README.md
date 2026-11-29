@@ -16,8 +16,17 @@ Nothing to build by hand. The image build (Containerfile, stage `ui`) runs
   Without the helper (Figma, a plain browser) the sample data in `src/data.ts` is shown.
 - `src/actions.ts` asks the helper to do things (launch, open apps, power,
   volume, theme). Every POST carries `X-KOS: 1`.
-- `src/sound.ts` plays the shared K.OS sounds (`/js/uisound.js`, `/audio/ui/`).
-  A button can set `data-sound` to pick its own sound (`none`: its click plays it).
+- `src/sound.ts` plays the shared K.OS tones (`/js/uisound.js`, the same soft
+  tones as Klasik). A button can set `data-sound` to pick its own sound
+  (`none`: its click plays it).
+- Design (29 Nov concept, https://claude.ai/artifact/3N5Sj2B7y5L5XmDNsfYg6X):
+  `src/yeni.css` (loaded after `index.css`) holds the color profiles
+  (`data-profile` = mavi, kirmizi, grafit; `src/profile.ts`, chosen in
+  Ayarlar > Ekran > Renk profili), the cinematic Home, the K. Core and the
+  Quick Menu. The K. dot is always the logo red #E5322D.
+- Quick Menu: `menu.html` + `src/QuickMenu.tsx`. The helper sends the shell's
+  Quick Menu window here when Yeni is chosen. It keeps its own selection state
+  (the window never has keyboard focus under gamescope).
 - `src/strings.ts` holds the messages and the slogan texts for the text review.
 - Safety: Yeni calls `window.kos.homeReady()` once it has drawn. Without it within
   10 s, or if the page crashes, the shell opens Klasik instead (shell/main.js).
@@ -25,8 +34,7 @@ Nothing to build by hand. The image build (Containerfile, stage `ui`) runs
 Round 1 wired: games (play, back to game, close), apps, power including
 Windows'a Geç, volume and sound output, the theme switch, UI sounds switch.
 Not wired yet (shows "Henüz bağlı değil"): Wi-Fi list, Bluetooth pairing,
-button mapping, screenshots, store installs, the Yeni Quick Menu (`menu.html`;
-Klasik's Quick Menu is used meanwhile).
+button mapping, the Son kare card, store installs.
 
 ## Working on it
 

@@ -32,7 +32,10 @@ export type IconName =
   | "storage"
   | "close"
   | "back"
-  | "download";
+  | "download"
+  | "mic"
+  | "micOff"
+  | "switch";
 export function Icon({ name, className = "" }: { name: IconName; className?: string }) {
   const paths: Record<IconName, ReactNode> = {
     home: (
@@ -167,6 +170,23 @@ export function Icon({ name, className = "" }: { name: IconName; className?: str
     ),
     close: <path d="m6 6 12 12M6 18 18 6" />,
     back: <path d="m10 5-7 7 7 7M3 12h18" />,
+    mic: (
+      <>
+        <path d="M12 3.5a3 3 0 0 1 3 3V12a3 3 0 0 1-6 0V6.5a3 3 0 0 1 3-3z" />
+        <path d="M6 11.5a6 6 0 0 0 12 0M12 17.5V21" />
+      </>
+    ),
+    micOff: (
+      <>
+        <path d="M3 3l18 18M9 9v3a3 3 0 0 0 5.1 2.1M15 10V6.5a3 3 0 0 0-5.8-1" />
+        <path d="M6 11.5a6 6 0 0 0 9.5 4.9M18 11.5a6 6 0 0 1-.4 2.1M12 17.5V21" />
+      </>
+    ),
+    switch: (
+      <>
+        <path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5" />
+      </>
+    ),
     download: (
       <>
         <path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4" />
@@ -232,7 +252,7 @@ export function FocusButton({
 export function Logo() {
   return (
     <span className="logo" aria-label="K.OS">
-      K<span>.</span>
+      K<span className="k-core" aria-hidden="true"><i /></span>
     </span>
   );
 }

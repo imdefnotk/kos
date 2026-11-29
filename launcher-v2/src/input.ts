@@ -23,6 +23,9 @@ type KosBridge = {
   // K.OS Home shell extras (shell/preload.js)
   onOpen?: (callback: (what: string) => void) => void;
   homeReady?: () => void;
+  // Quick Menu window only: close / home / keys, and show or hide from the shell
+  menu?: (action: string, arg?: string) => void;
+  onMenu?: (callback: (what: "show" | "hide") => void) => void;
 };
 declare global {
   interface Window {

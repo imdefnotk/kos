@@ -12,9 +12,3 @@ To use other music, put a file here named:
 It is used before kos-idle-ambient.ogg and loops on the home screen, at the
 level chosen in Ayarlar, Ses. Only use music you own or have a license for.
 
-K.OS UI sounds
-==============
-
-The ui folder holds the short menu sounds (move, select, back...). They are
-made from art/sounds/ui-source by art/sounds/make_ui_sounds.py; see
-art/sounds/README.md for where each one plays. Do not edit them here.

@@ -177,6 +177,7 @@ function loadHome() {
    back to Klasik (HOME_URL?klasik=1) so the console is never left on a blank screen. */
 const YENI_READY_MS = 10000;
 let yeniFailed = false;
+let menuYeniFailed = false; // the Yeni Quick Menu crashed or failed to load: Klasik's for this session
 let yeniTimer = null;
 
 function isYeniUrl(url) {
@@ -191,7 +192,19 @@ function yeniFallback(why) {
   if (alive(win)) { win.loadURL(HOME_URL + '?klasik=1&yeni=hata'); }
 }
 
+// The Quick Menu window loads once at start; when K.OS Home changes look
+// (Klasik <-> Yeni), load the Quick Menu again so it matches.
+function syncMenuLook(homeUrl) {
+  if (!alive(menuWin) || menuOpen) { return; }
+  const wantYeni = isYeniUrl(homeUrl) && !menuYeniFailed;
+  if (isYeniUrl(menuWin.webContents.getURL()) !== wantYeni) {
+    menuReady = false;
+    menuWin.loadURL(HOME_URL + 'menu.html' + (wantYeni ? '' : '?klasik=1'));
+  }
+}
+
 function watchYeni(url) {
+  syncMenuLook(url);
   clearTimeout(yeniTimer);
   yeniTimer = null;
   if (!isYeniUrl(url)) { return; }
@@ -660,17 +673,28 @@ function createMenuWindow() {
   wc.on('context-menu', (e) => e.preventDefault());
   wc.on('before-input-event', (e, input) => { if (isBlockedKey(input)) { e.preventDefault(); } });
   wc.on('did-finish-load', () => { menuReady = true; });
+  const menuUrl = () => HOME_URL + 'menu.html' + (menuYeniFailed ? '?klasik=1' : '');
+  const menuYeniGone = (why) => {
+    if (isYeniUrl(wc.getURL()) && !menuYeniFailed) {
+      menuYeniFailed = true;
+      console.log('K.OS theme: Yeni Quick Menu failed (' + why + '), Klasik Quick Menu');
+    }
+  };
   wc.on('did-fail-load', (e, code, desc, url, isMainFrame) => {
     if (isMainFrame && code !== -3) {
+      if (isYeniUrl(url) && helperUp) { menuYeniGone('load error ' + code); }
       menuReady = false;
-      setTimeout(() => { if (menuWin) { menuWin.loadURL(HOME_URL + 'menu.html'); } }, 3000);
+      setTimeout(() => { if (menuWin) { menuWin.loadURL(menuUrl()); } }, 3000);
     }
   });
   wc.on('render-process-gone', () => {
+    menuYeniGone('page crashed');
     menuReady = false;
-    setTimeout(() => { if (menuWin) { menuWin.loadURL(HOME_URL + 'menu.html'); } }, 1000);
+    setTimeout(() => { if (menuWin) { menuWin.loadURL(menuUrl()); } }, 1000);
   });
-  menuWin.loadURL(HOME_URL + 'menu.html');
+  // Same look as K.OS Home right now (Klasik unless Home shows Yeni)
+  const homeIsYeni = alive(win) && isYeniUrl(win.webContents.getURL());
+  menuWin.loadURL(HOME_URL + 'menu.html' + (homeIsYeni && !menuYeniFailed ? '' : '?klasik=1'));
 }
 
 function showMenu() {

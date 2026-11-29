@@ -4,6 +4,7 @@ export type Game = {
   playtimeMin: number;
   lastPlayed: number;
   controller: "full" | "partial" | "none";
+  sizeGB?: number;
   art: { portrait: string; hero: string; logo: string };
 };
 

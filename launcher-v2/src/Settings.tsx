@@ -3,6 +3,7 @@ import { systemSample, type Game } from "./data";
 import { FocusButton, Icon, type IconName } from "./ui";
 import * as actions from "./actions";
 import { T } from "./strings";
+import { PROFILES, nextProfile, type Profile } from "./profile";
 
 const categories: { id: string; name: string; icon: IconName }[] = [
   { id: "network", name: "İnternet ve Bluetooth", icon: "wifi" },
@@ -30,6 +31,8 @@ type Props = {
   profileName: string;
   uiSounds: boolean;
   onUiSounds: (on: boolean) => void;
+  profile: Profile;
+  onProfile: (profile: Profile) => void;
 };
 export function SettingsView({
   category,
@@ -49,6 +52,8 @@ export function SettingsView({
   profileName,
   uiSounds,
   onUiSounds,
+  profile,
+  onProfile,
 }: Props) {
   const [gameIndex, setGameIndex] = useState(0);
   const [mappings, setMappings] = useState<Record<number, boolean>>({});
@@ -232,6 +237,19 @@ export function SettingsView({
                   <small className="muted-text"> {T.themeHint}</small>
                 </span>
                 <strong>{T.themeKlasik}</strong>
+              </FocusButton>
+              <FocusButton
+                id="setting-profile"
+                className="settings-action-row"
+                left="category-display"
+                onClick={() => onProfile(nextProfile(profile))}
+              >
+                <span>
+                  <span className="k-swatch" aria-hidden="true" />
+                  Renk profili
+                  <small className="muted-text"> Değiştirmek için seç</small>
+                </span>
+                <strong>{PROFILES.find((item) => item.id === profile)?.name}</strong>
               </FocusButton>
               <div className="settings-info-row">
                 <span>Çözünürlük</span>

@@ -10,6 +10,7 @@ type HelperGame = {
   lastPlayed: number;
   playtimeMin: number;
   controller: string | null;
+  sizeBytes?: number;
 };
 
 export type LiveLibrary = { steamFound: boolean; user: string; games: Game[] };
@@ -25,6 +26,8 @@ export type LiveQuick = {
   net: { online: boolean; wifi: string } | null;
   batteries: { name: string; percent: number | null }[];
   pads: number;
+  mic: { muted: boolean } | null;
+  downloads: { name: string; percent: number }[];
 };
 
 async function get<T>(path: string): Promise<T | null> {
@@ -61,6 +64,7 @@ export async function loadLibrary(): Promise<LiveLibrary | null> {
       playtimeMin: g.playtimeMin || 0,
       lastPlayed: g.lastPlayed || 0,
       controller: controllerOf(g.controller),
+      sizeGB: g.sizeBytes ? Math.round(g.sizeBytes / 1e9) : undefined,
       art: {
         portrait: `/api/art/${g.appid}/portrait`,
         hero: `/api/art/${g.appid}/hero`,
@@ -82,10 +86,12 @@ type HelperQuick = {
     volume: number | null;
     muted: boolean;
     outputs: { id: number; name: string; default: boolean }[];
+    mic?: { muted: boolean } | null;
   } | null;
   net: { type: string | null; name: string; online: string | null } | null;
   batteries: { name: string; percent: number | null }[];
   pads: unknown[];
+  downloads?: { name: string; percent: number }[];
 };
 
 export async function loadQuick(): Promise<LiveQuick | null> {
@@ -105,6 +111,8 @@ export async function loadQuick(): Promise<LiveQuick | null> {
     net: q.net ? { online: q.net.online === "full", wifi: q.net.name || "" } : null,
     batteries: q.batteries || [],
     pads: (q.pads || []).length,
+    mic: q.sound?.mic ? { muted: !!q.sound.mic.muted } : null,
+    downloads: q.downloads || [],
   };
 }
 

@@ -86,3 +86,13 @@ export async function setUiTheme(theme: "klasik" | "yeni") {
   }
   return result;
 }
+
+// Quick Menu: mute, microphone mute ({ mute: "toggle" } / { micMute: "toggle" })
+export function soundChange(change: Record<string, string>) {
+  return post("/api/sound", change);
+}
+
+// Quick Menu: close a web app (Netflix, HBO Max ...) by its id from /api/quick
+export function closeWebapp(id: string) {
+  return post("/api/webapp/close", { id });
+}

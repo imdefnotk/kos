@@ -1452,12 +1452,14 @@ class Handler(BaseHTTPRequestHandler):
 
         # K.OS Home start page: Klasik, or a jump to /yeni/ when Yeni is chosen and
         # installed. ?klasik=1 always shows Klasik (the shell uses it when Yeni fails).
-        if path in ("", "/"):
+        # The Quick Menu (menu.html) follows the same choice
+        if path in ("", "/", "/menu.html"):
             query = urlparse(self.path).query
+            page = "menu.html" if path == "/menu.html" else "index.html"
             if "klasik=1" not in query.split("&") and ui_theme() == "yeni" and \
-                    os.path.isfile(os.path.join(self.server.root, "yeni", "index.html")):
+                    os.path.isfile(os.path.join(self.server.root, "yeni", page)):
                 self.send_response(302)
-                self.send_header("Location", "/yeni/")
+                self.send_header("Location", "/yeni/" + ("menu.html" if page == "menu.html" else ""))
                 self.send_header("Content-Length", "0")
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()

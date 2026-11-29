@@ -1,0 +1,550 @@
+/* K.OS Yeni design (29 Nov 2026 concept): color profiles, cinematic Home,
+   K. Core. Loaded after index.css. 1rem = 1% of the screen height, so
+   1080p and 1440p look the same. The K. dot is always the logo red. */
+
+:root,
+[data-profile="mavi"] {
+  --k-base: #080b12;
+  --k-panel: #151c2b;
+  --k-panel-2: #1b2336;
+  --k-glass: rgba(21, 28, 43, 0.55);
+  --k-line: rgba(255, 255, 255, 0.08);
+  --k-accent: #526fff;
+  --k-accent-ink: #ffffff;
+  --k-glow: rgba(82, 111, 255, 0.35);
+  --k-soft: #afc0ff;
+  --k-muted: #9aa3b5;
+  --k-text: #f2f4f8;
+  --k-red: #e5322d;
+}
+[data-profile="kirmizi"] {
+  --k-base: #0d090a;
+  --k-panel: #1e1216;
+  --k-panel-2: #28181d;
+  --k-glass: rgba(30, 18, 22, 0.58);
+  --k-accent: #ff334f;
+  --k-accent-ink: #ffffff;
+  --k-glow: rgba(255, 51, 79, 0.32);
+  --k-soft: #ffb3be;
+  --k-muted: #b09ca1;
+}
+[data-profile="grafit"] {
+  --k-base: #0a0a0c;
+  --k-panel: #141417;
+  --k-panel-2: #1f1f23;
+  --k-glass: rgba(20, 20, 23, 0.55);
+  --k-accent: #f4f4f5;
+  --k-accent-ink: #0a0a0c;
+  --k-glow: rgba(244, 244, 245, 0.18);
+  --k-soft: #d4d4d8;
+  --k-muted: #a1a1aa;
+}
+
+:root { background: var(--k-base); color: var(--k-text); }
+.kos-shell { background: var(--k-base); }
+
+@keyframes k-breathe { 0%, 100% { opacity: 0.3; transform: scale(1); } 50% { opacity: 0.9; transform: scale(1.4); } }
+@keyframes k-orbit { to { transform: rotate(360deg); } }
+@keyframes k-ring { from { transform: scale(0.05); opacity: 0.9; } to { transform: scale(1); opacity: 0; } }
+@keyframes k-ping { from { transform: scale(1); opacity: 0.8; } to { transform: scale(2.6); opacity: 0; } }
+@keyframes k-drift { from { transform: scale(1.06) translate(0, 0); } to { transform: scale(1.12) translate(-2rem, -1rem); } }
+@keyframes k-rise { from { opacity: 0; transform: translateY(1.6rem); } to { opacity: 1; transform: none; } }
+
+/* ---------- K. Core ---------- */
+.logo > .k-core {
+  position: relative;
+  display: inline-block;
+  width: 0.95rem;
+  height: 0.95rem;
+  margin-left: 0.5rem;
+  border-radius: 50%;
+  background: var(--k-red);
+}
+.logo > .k-core > i {
+  position: absolute;
+  inset: -0.55rem;
+  border-radius: 50%;
+  border: 0.1rem solid rgba(229, 50, 45, 0.6);
+  animation: k-breathe 3.6s ease-in-out infinite;
+}
+.topbar .logo { font-size: 3.7rem; letter-spacing: -0.2rem; }
+.k-core-loader {
+  position: relative;
+  width: 1.3rem;
+  height: 1.3rem;
+  margin: 4rem 0 3rem;
+  border-radius: 50%;
+  background: var(--k-red);
+}
+.k-core-loader > i {
+  position: absolute;
+  inset: -2rem;
+  border-radius: 50%;
+  border: 0.2rem solid rgba(255, 255, 255, 0.06);
+  border-top-color: var(--k-accent);
+  animation: k-orbit 1.4s cubic-bezier(0.5, 0.1, 0.5, 0.9) infinite;
+}
+.loading-bars { display: none; }
+.k-ping {
+  position: relative;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: var(--k-red);
+  flex: none;
+}
+.k-ping::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(229, 50, 45, 0.6);
+  animation: k-ping 1.8s ease-out 2;
+}
+.toast {
+  background: color-mix(in srgb, var(--k-panel) 88%, transparent);
+  border-color: var(--k-line);
+  backdrop-filter: blur(2rem);
+  box-shadow: 0 1.6rem 4rem rgba(0, 0, 0, 0.45);
+}
+.k-launch {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+.k-launch > i {
+  grid-area: 1 / 1;
+  width: 160vmax;
+  height: 160vmax;
+  border-radius: 50%;
+  border: 0.15rem solid rgba(229, 50, 45, 0.7);
+  animation: k-ring 1.4s cubic-bezier(0.2, 0.6, 0.3, 1) both;
+}
+.k-launch > i + i { border-color: var(--k-glow); animation-delay: 0.25s; }
+.k-launch > b {
+  grid-area: 1 / 1;
+  width: 1.3rem;
+  height: 1.3rem;
+  border-radius: 50%;
+  background: var(--k-red);
+  box-shadow: 0 0 2.4rem rgba(229, 50, 45, 0.7);
+  animation: k-ring 1.4s ease-in reverse both;
+}
+
+/* ---------- Focus: the profile's accent, never the red bar ---------- */
+.focusable:focus { outline-color: var(--k-accent); }
+.focusable:focus:before { display: none; }
+.section-nav .is-current:after,
+.section-nav .is-current:before { background: var(--k-accent) !important; }
+
+/* ---------- Home: cinematic background ---------- */
+.screen-home .world-art { left: 30%; }
+.screen-home .world-art.is-visible > .art { animation: k-drift 26s ease-in-out infinite alternate; }
+.screen-home .world-vignette {
+  background:
+    linear-gradient(90deg, var(--k-base) 0%, var(--k-base) 30%, color-mix(in srgb, var(--k-base) 86%, transparent) 42%, color-mix(in srgb, var(--k-base) 35%, transparent) 62%, color-mix(in srgb, var(--k-base) 5%, transparent) 80%, color-mix(in srgb, var(--k-base) 25%, transparent) 100%),
+    linear-gradient(0deg, var(--k-base) 0%, color-mix(in srgb, var(--k-base) 92%, transparent) 22%, color-mix(in srgb, var(--k-base) 20%, transparent) 48%, transparent 62%, color-mix(in srgb, var(--k-base) 55%, transparent) 100%);
+}
+.app-world { --k-app-tint: #1e2638; }
+.app-world[data-kind="netflix"] { --k-app-tint: #2a0f1a; }
+.app-world[data-kind="hbo"] { --k-app-tint: #1c1636; }
+.app-world[data-kind="xbox"] { --k-app-tint: #0f2618; }
+.app-world[data-kind="browser"] { --k-app-tint: #142040; }
+.app-world .k-monogram {
+  position: absolute;
+  right: 13vw;
+  top: 14vh;
+  font: 700 48rem/1 "Space Grotesk", sans-serif;
+  letter-spacing: -2rem;
+  color: transparent;
+  -webkit-text-stroke: 0.14rem rgba(255, 255, 255, 0.12);
+}
+.ambient-line { display: none; }
+.screen-home .footer-status { display: none; }
+.screen-home .hint-bar { justify-content: flex-end; }
+@media (prefers-reduced-motion: reduce) {
+  .screen-home .world-art.is-visible > .art, .logo > .k-core > i { animation: none; }
+}
+
+/* ---------- Home: hero ---------- */
+.k-hero {
+  position: absolute;
+  left: 1.5rem;
+  bottom: 32rem;
+  width: 82rem;
+  animation: k-rise 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.k-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 1.3rem;
+  font-size: 1.3rem;
+  font-weight: 600;
+  letter-spacing: 0.28rem;
+  color: var(--k-soft);
+}
+.k-eyebrow-dot { width: 0.75rem; height: 0.75rem; border-radius: 50%; background: var(--k-accent); }
+.k-eyebrow-dot.is-live { background: var(--k-red); box-shadow: 0 0 0 0.45rem rgba(229, 50, 45, 0.2); }
+.k-title {
+  margin: 2rem 0 0;
+  font: 700 12.2rem/0.92 "Space Grotesk", sans-serif;
+  letter-spacing: -0.37rem;
+  color: #fff;
+  max-width: 82rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.k-title.is-long { font-size: 9.2rem; letter-spacing: -0.26rem; }
+.k-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 2.8rem;
+  font-size: 1.6rem;
+  color: #c9cfdb;
+}
+.k-meta > span { display: flex; align-items: center; }
+.k-meta i { width: 0.4rem; height: 0.4rem; margin: 0 2rem; border-radius: 50%; background: var(--k-muted); opacity: 0.5; }
+.k-desc { margin: 2rem 0 0; max-width: 52rem; font-size: 1.85rem; line-height: 1.5; color: var(--k-muted); }
+.k-actions { display: flex; align-items: center; gap: 1.5rem; margin-top: 3.7rem; }
+.k-primary {
+  display: flex;
+  align-items: center;
+  gap: 1.3rem;
+  height: 5.9rem;
+  padding: 0 3.7rem 0 3rem;
+  border-radius: 99rem;
+  background: #f2f4f8;
+  color: #080b12;
+  font-size: 1.85rem;
+  font-weight: 600;
+}
+.k-primary .icon { width: 1.9rem; height: 1.9rem; }
+.k-circle {
+  width: 5.9rem;
+  height: 5.9rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--k-glass);
+  border: 0.1rem solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(1.8rem);
+  font-size: 1.6rem;
+  letter-spacing: 0.15rem;
+}
+.k-primary:focus, .k-circle:focus, .k-tile:focus, .k-dock-app:focus, .k-pill:focus {
+  outline: 0.2rem solid var(--k-accent);
+  outline-offset: 0.3rem;
+  box-shadow: 0 1.2rem 4rem var(--k-glow);
+}
+
+/* ---------- Home: game rail + app dock ---------- */
+.k-rail {
+  position: absolute;
+  left: 1.5rem;
+  right: 1.5rem;
+  top: 63.7rem;
+  height: 15.6rem;
+  display: flex;
+  align-items: flex-end;
+  gap: 1.7rem;
+}
+.k-games { display: flex; align-items: flex-end; gap: 1.7rem; }
+.k-tile {
+  flex: none;
+  width: 8.9rem;
+  height: 11.9rem;
+  border-radius: 1.3rem;
+  overflow: hidden;
+  background: var(--k-panel);
+  border: 0.1rem solid var(--k-line);
+  opacity: 0.78;
+  transition: width 240ms cubic-bezier(0.2, 0.7, 0.2, 1), height 240ms cubic-bezier(0.2, 0.7, 0.2, 1), opacity 240ms, transform 180ms;
+}
+.k-tile.is-selected { width: 11.7rem; height: 15.6rem; border-radius: 1.7rem; opacity: 1; border: 0; }
+.k-tile > .art { position: absolute; inset: 0; }
+.k-live {
+  position: absolute;
+  right: 0.9rem;
+  top: 0.9rem;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: var(--k-red);
+  box-shadow: 0 0 0 0.4rem rgba(229, 50, 45, 0.25);
+}
+.k-rail-divider {
+  flex: none;
+  width: 0.1rem;
+  height: 6.7rem;
+  margin: 0 2rem 2.6rem;
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.18), transparent);
+}
+.k-dock {
+  display: flex;
+  align-items: center;
+  gap: 1.3rem;
+  height: 8.9rem;
+  padding: 0 1.5rem;
+  margin-bottom: 1.5rem;
+  border-radius: 2.6rem;
+  background: var(--k-glass);
+  border: 0.1rem solid var(--k-line);
+  backdrop-filter: blur(2.4rem);
+}
+.k-dock-app {
+  width: 5.9rem;
+  height: 5.9rem;
+  border-radius: 1.7rem;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(160deg, var(--k-panel-2), var(--k-base));
+  border: 0.1rem solid var(--k-line);
+  transition: width 220ms cubic-bezier(0.2, 0.7, 0.2, 1), height 220ms cubic-bezier(0.2, 0.7, 0.2, 1), margin 220ms, border-radius 220ms;
+}
+.k-dock-app.is-selected { width: 8.1rem; height: 8.1rem; margin-top: -3.2rem; border-radius: 2.2rem; }
+.k-dock-app .app-mark {
+  width: auto;
+  height: auto;
+  background: none;
+  font: 700 2.7rem/1 "Space Grotesk", sans-serif;
+  color: #c9cfdb;
+}
+.k-dock-app.is-selected .app-mark { font-size: 3.9rem; }
+.k-dock-app .app-mark .icon { width: 2.6rem; height: 2.6rem; }
+.k-dock-app.is-selected .app-mark .icon { width: 3.5rem; height: 3.5rem; }
+.k-app-netflix .app-mark { color: #ff4a5e; }
+.k-app-hbo .app-mark { color: #d9d3ff; font-size: 1.6rem; }
+.k-app-hbo.is-selected .app-mark { font-size: 2.3rem; }
+.k-app-xbox .app-mark { color: #9be3b0; }
+.k-app-browser .app-mark { color: var(--k-soft); }
+
+/* ---------- Home: slim status pills ---------- */
+.k-status {
+  position: absolute;
+  left: 1.5rem;
+  bottom: 0;
+  height: 5.2rem;
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+}
+.k-pill {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  height: 5.2rem;
+  padding: 0 2rem;
+  border-radius: 1.5rem;
+  background: var(--k-glass);
+  border: 0.1rem solid rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(2rem);
+  font-size: 1.4rem;
+  color: var(--k-text);
+}
+.k-pill > strong { font: 700 2rem/1 "Space Grotesk", sans-serif; }
+.k-pill > span { color: var(--k-muted); }
+.k-pill > i { width: 0.65rem; height: 0.65rem; border-radius: 50%; background: var(--k-muted); }
+.k-pill > i.is-on { background: var(--k-accent); }
+.k-pill .icon { width: 1.7rem; height: 1.7rem; }
+.k-swatch {
+  display: inline-block;
+  width: 1.6rem;
+  height: 1.6rem;
+  margin-right: 1rem;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: var(--k-accent);
+  box-shadow: 0 0 0 0.3rem var(--k-panel-2);
+}
+
+/* ---------- Other screens: glass panels in the profile colors ---------- */
+.system-dialog,
+.settings-content,
+.store-card,
+.library-card {
+  background: var(--k-glass);
+  border-color: var(--k-line);
+  backdrop-filter: blur(2.4rem);
+}
+.dialog-shade { background: color-mix(in srgb, var(--k-base) 70%, transparent); backdrop-filter: blur(1.2rem); }
+.primary-button { background: #f2f4f8; color: #080b12; }
+.page-heading h1 > span, .eyebrow-dot { color: var(--k-red); }
+
+/* ---------- Quick Menu (Yeni) ---------- */
+.quick-host, .quick-host body, .quick-host #root { background: transparent !important; }
+.qm {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  font-family: Inter, sans-serif;
+  color: var(--k-text);
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+.qm.is-open { opacity: 1; }
+.qm-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, var(--k-base) 0%, color-mix(in srgb, var(--k-base) 82%, transparent) 36%, rgba(0, 0, 0, 0.25) 64%, rgba(0, 0, 0, 0.1) 100%);
+}
+.qm-clock {
+  position: absolute;
+  top: 4.4rem;
+  right: 8.9rem;
+  display: flex;
+  align-items: center;
+  gap: 2.2rem;
+  font-size: 1.7rem;
+  font-weight: 500;
+  color: #e4e7ee;
+}
+.qm-clock > span { display: flex; align-items: center; gap: 0.7rem; }
+.qm-clock .icon { width: 2rem; height: 2rem; }
+.qm-sheet {
+  position: absolute;
+  left: 8.9rem;
+  right: 8.9rem;
+  bottom: 5.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2.6rem;
+  transform: translateY(2.2rem);
+  transition: transform 320ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.qm.is-open .qm-sheet { transform: none; }
+.qm-kicker, .qm-label {
+  display: flex;
+  align-items: center;
+  gap: 1.3rem;
+  font-size: 1.3rem;
+  font-weight: 600;
+  letter-spacing: 0.28rem;
+  color: var(--k-soft);
+}
+.qm-row { display: flex; gap: 1.9rem; height: 27.8rem; }
+.qm-now, .qm-panel, .qm-bar {
+  background: color-mix(in srgb, var(--k-panel) 72%, transparent);
+  border: 0.1rem solid var(--k-line);
+  backdrop-filter: blur(2.6rem);
+}
+.qm-now {
+  flex: none;
+  width: 60rem;
+  box-sizing: border-box;
+  display: flex;
+  gap: 2.4rem;
+  padding: 2.6rem;
+  border-radius: 2.6rem;
+}
+.qm-now > img { width: 13.9rem; height: 20.8rem; border-radius: 1.5rem; object-fit: cover; align-self: center; }
+.qm-now-body { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.qm-now h2 {
+  margin: 1rem 0 0;
+  font: 700 3.7rem/1.05 "Space Grotesk", sans-serif;
+  letter-spacing: -0.1rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qm-now-buttons { display: flex; flex-wrap: wrap; gap: 0.9rem; }
+.qm-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  height: 4.3rem;
+  padding: 0 1.9rem;
+  border-radius: 99rem;
+  border: 0.1rem solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 1.45rem;
+  color: #e4e7ee;
+}
+.qm-btn.is-primary { flex: 1 0 100%; height: 4.8rem; border: 0; background: #f2f4f8; color: #080b12; font-size: 1.6rem; font-weight: 600; }
+.qm-btn .icon { width: 1.7rem; height: 1.7rem; }
+.qm-btn.is-active, .qm-item.is-active, .qm-slider.is-active, .qm-control.is-active {
+  outline: 0.2rem solid var(--k-accent);
+  outline-offset: 0.3rem;
+  box-shadow: 0 0.8rem 3rem var(--k-glow);
+}
+.qm-panel {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  border-radius: 2.6rem;
+  padding: 2.4rem 3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  overflow: hidden;
+}
+.qm-panel-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 0.6rem; }
+.qm-panel-head h2 { margin: 0; font-size: 2rem; font-weight: 600; }
+.qm-panel-head strong { font: 700 3.1rem/1 "Space Grotesk", sans-serif; }
+.qm-slider {
+  position: relative;
+  flex: none;
+  height: 4.6rem;
+  margin-bottom: 0.4rem;
+  border-radius: 1.5rem;
+  background: rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+}
+.qm-slider > i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, var(--k-glow), var(--k-accent)); }
+.qm-slider > .icon { position: absolute; left: 1.7rem; top: 1.5rem; width: 2rem; height: 2rem; color: #fff; }
+.qm-slider > small { position: absolute; right: 1.7rem; top: 1.6rem; font-size: 1.3rem; color: #fff; }
+.qm-item {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3.7rem;
+  padding: 0 1.5rem;
+  border-radius: 1.1rem;
+  font-size: 1.5rem;
+}
+.qm-item.is-active { background: rgba(255, 255, 255, 0.06); }
+.qm-item > span { display: flex; align-items: baseline; gap: 1.2rem; }
+.qm-item small { font-size: 1.3rem; color: var(--k-soft); }
+.qm-item.is-armed small { color: #fff; }
+.qm-item .icon { width: 1.7rem; height: 1.7rem; color: var(--k-accent); }
+.qm-note { margin: 0.4rem 0 0; font-size: 1.5rem; line-height: 1.6; color: var(--k-muted); white-space: pre-line; }
+.qm-bottom { display: flex; align-items: center; justify-content: space-between; }
+.qm-bar { display: flex; align-items: center; gap: 1.1rem; padding: 0.9rem; border-radius: 99rem; }
+.qm-control {
+  height: 5.2rem;
+  min-width: 5.2rem;
+  border-radius: 99rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.1rem;
+  color: #c9cfdb;
+  transition: padding 220ms ease, background 220ms ease;
+}
+.qm-control .icon { width: 2.2rem; height: 2.2rem; }
+.qm-control.is-current { padding: 0 2.2rem 0 1.7rem; background: var(--k-accent); color: var(--k-accent-ink); box-shadow: 0 0.8rem 3rem var(--k-glow); }
+.qm-control > b { font-size: 1.5rem; font-weight: 600; }
+.qm-hints { display: flex; align-items: center; gap: 2.4rem; font-size: 1.3rem; color: var(--k-muted); }
+.qm-hints > span { display: flex; align-items: center; gap: 0.7rem; }
+.qm-message {
+  position: absolute;
+  left: 50%;
+  top: -6.5rem;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  padding: 1.2rem 2.2rem;
+  border-radius: 99rem;
+  background: color-mix(in srgb, var(--k-panel) 90%, transparent);
+  border: 0.1rem solid var(--k-line);
+  font-size: 1.5rem;
+  white-space: nowrap;
+}

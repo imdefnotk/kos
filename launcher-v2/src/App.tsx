@@ -5,6 +5,7 @@ import { useNavigation, rememberFocus } from "./navigation";
 import { playSound, setSoundsOn, soundsOn } from "./sound";
 import { loadLibrary, loadQuick, loadRunning, signalReady, type LiveLibrary, type LiveQuick } from "./live";
 import { T } from "./strings";
+import { readProfile, saveProfile, type Profile } from "./profile";
 import {
   AppMark,
   Art,
@@ -60,6 +61,17 @@ export default function App() {
   const [liveRunning, setLiveRunning] = useState<{ appid: number; name: string } | null>(null);
   const [quick, setQuick] = useState<LiveQuick | null>(null);
   const [uiSounds, setUiSounds] = useState(soundsOn);
+  // Color profile (Ayarlar > Ekran): mavi, kirmizi or grafit, shared with the Quick Menu
+  const [profile, setProfileState] = useState(readProfile);
+  const setProfile = (next: Profile) => {
+    saveProfile(next);
+    setProfileState(next);
+  };
+  useEffect(() => {
+    document.documentElement.dataset.profile = profile;
+  }, [profile]);
+  // K. Core launch rings: a new key restarts the animation
+  const [launchKey, setLaunchKey] = useState(0);
   const live = !!liveLib;
   const library = live ? liveLib!.games : liveLib === undefined || mode === "empty" ? [] : sampleGames;
   const running = live
@@ -143,6 +155,7 @@ export default function App() {
       return;
     }
     playSound("launch");
+    setLaunchKey((key) => key + 1);
     notify(T.launching(game.name));
     const result = await actions.launch(game.appid);
     if (!result.ok) notify(result.error === "helper" ? T.helperDown : T.launchFailed, "error");
@@ -355,6 +368,22 @@ export default function App() {
     },
   );
 
+  const heroMeta =
+    selected.type === "game"
+      ? [
+          selected.game.playtimeMin > 0
+            ? formatPlaytime(selected.game.playtimeMin)
+            : "Henüz oynanmadı",
+          ...(selected.game.sizeGB ? [`${selected.game.sizeGB} GB`] : []),
+          selected.game.controller === "full"
+            ? "Tam kumanda desteği"
+            : selected.game.controller === "partial"
+              ? "Kısmi kumanda desteği"
+              : "Kumanda desteği bilinmiyor",
+        ]
+      : selected.app.id === "windows"
+        ? ["Bilgisayar Windows ile açılır", "Dönmek için Windows'u yeniden başlat"]
+        : [selected.app.needsNet ? "İnternet gerekli" : "İnternetsiz çalışır", "Kumandayla kullanılır"];
   const selectedLabel =
     selected.type === "game"
       ? selected.resume
@@ -376,7 +405,7 @@ export default function App() {
           : "Seç";
   const backgroundSources = library.map((game) => game.art.hero);
   return (
-    <main className={`kos-shell screen-${screen}`}>
+    <main className={`kos-shell screen-${screen}`} data-profile={profile}>
       <div className="world" aria-hidden="true">
         {library.map((game, index) => (
           <div
@@ -387,7 +416,12 @@ export default function App() {
             <Art src={backgroundSources[index]} name={game.name} />
           </div>
         ))}
-        <div className={`app-world ${!heroGame && screen === "home" ? "is-visible" : ""}`} />
+        <div
+          className={`app-world ${!heroGame && screen === "home" ? "is-visible" : ""}`}
+          data-kind={selected.type === "app" ? selected.app.kind : ""}
+        >
+          <span className="k-monogram">{selected.type === "app" ? selected.app.mark : ""}</span>
+        </div>
       </div>
       <div className="world-vignette" />
       <div className="ambient-line" />
@@ -409,7 +443,7 @@ export default function App() {
                   className={screen === section.id ? "is-current" : ""}
                   down={
                     screen === "home"
-                      ? `tile-${homeIndex}`
+                      ? "hero-play"
                       : screen === "library"
                         ? library.length
                           ? `library-${pageGames[0]?.appid}`
@@ -482,13 +516,10 @@ export default function App() {
         {loading ? (
           <section className="loading-page">
             <Logo />
-            <div className="loading-bars">
+            <span className="k-core-loader" aria-hidden="true">
               <i />
-              <i />
-              <i />
-            </div>
-            <h1>Birazdan oyun başlıyor.</h1>
-            <p>Arşivin hazırlanıyor.</p>
+            </span>
+            <h1>K.OS hazırlanıyor</h1>
             <FocusButton
               id="loading-continue"
               className="primary-button"
@@ -502,138 +533,54 @@ export default function App() {
           <>
             {screen === "home" && (
               <>
-                <section className="home-library" aria-label="Son oyunlar ve uygulamalar">
-                  <div className="eyebrow">
-                    {T.homeEyebrow}
-                    <span className="eyebrow-dot" />
-                    <span>{T.homeEyebrowDetail}</span>
-                    <span className="row-count">
-                      {String(homeIndex + 1).padStart(2, "0")}
-                      <span> / {String(homeItems.length).padStart(2, "0")}</span>
-                    </span>
+                <section
+                  className="k-hero"
+                  aria-label="Seçili içerik"
+                  key={selected.type === "game" ? selected.game.appid : selected.app.id}
+                >
+                  <div className="k-eyebrow">
+                    <span
+                      className={`k-eyebrow-dot ${selected.type === "game" && selected.resume ? "is-live" : ""}`}
+                    />
+                    {selected.type === "game"
+                      ? selected.resume
+                        ? "ŞU AN AÇIK"
+                        : homeIndex === 0
+                          ? "EN SON OYNADIĞIN"
+                          : "OYUN"
+                      : selected.app.id === "windows"
+                        ? "SİSTEM"
+                        : "UYGULAMA"}
                   </div>
-                  <div className="home-row">
-                    {homeItems.slice(start, start + HOME_VISIBLE).map((item, index) => {
-                      const itemIndex = start + index;
-                      return (
-                        <FocusButton
-                          key={item.type === "game" ? item.game.appid : item.app.id}
-                          id={`tile-${itemIndex}`}
-                          className={`home-tile ${homeIndex === itemIndex ? "is-selected" : ""} ${item.type === "app" ? "application-tile" : ""}`}
-                          up={index < 4 ? "nav-home" : "profile"}
-                          down="hero-play"
-                          left="#"
-                          right="#"
-                          data-sound={item.type === "game" ? "none" : undefined}
-                          onFocus={() => setHomeIndex(itemIndex)}
-                          onClick={() =>
-                            item.type === "game" ? activateGame(item.game) : activateApp(item.app)
-                          }
-                        >
-                          {item.type === "game" ? (
-                            <>
-                              <Art src={item.game.art.portrait} name={item.game.name} />
-                              <span className="tile-scrim" />
-                              <span className="tile-title">
-                                {item.game.name}
-                              </span>
-                              <span className="tile-caption">
-                                {item.resume ? (
-                                  <>
-                                    <span className="live-dot" />
-                                    Oyuna dön
-                                  </>
-                                ) : (
-                                  <>
-                                    <Icon name="controller" />
-                                    OYUN
-                                  </>
-                                )}
-                              </span>
-                            </>
-                          ) : (
-                            <>
-                              <AppMark kind={item.app.kind} mark={item.app.mark} />
-                              <span className="application-title">{item.app.name}</span>
-                              <span className="tile-caption">
-                                {item.app.id === "windows" ? "SİSTEM" : "UYGULAMA"}
-                              </span>
-                            </>
-                          )}
-                        </FocusButton>
-                      );
-                    })}
-                    <div className="row-edge" aria-hidden="true">
-                      <Icon name="chevron" />
-                      <span>
-                        {homeItems.length - start - HOME_VISIBLE > 0
-                          ? `+${homeItems.length - start - HOME_VISIBLE}`
-                          : ""}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="selected-caption">
-                    <span className="caption-tag">
-                      {selected.type === "game" ? "OYUN" : "UYGULAMA"}
-                    </span>
-                    <span>{selected.type === "game" ? selected.game.name : selected.app.name}</span>
-                    <i />
-                    <span className="muted-text">
-                      {selected.type === "game"
-                        ? selected.resume
-                          ? "Şu anda açık"
-                          : "Oynamaya hazır"
-                        : selected.app.id === "windows"
-                          ? "Masaüstüne geçiş"
-                          : selected.app.installed
-                            ? "Yüklü"
-                            : "Mağazada mevcut"}
-                    </span>
-                  </div>
-                </section>
-
-                <section className="hero" aria-label="Seçili içerik">
-                  <div
-                    className="hero-copy"
-                    key={selected.type === "game" ? selected.game.appid : selected.app.id}
+                  <h1
+                    className={`k-title ${(selected.type === "game" ? selected.game.name : selected.app.name).length > 13 ? "is-long" : ""}`}
                   >
-                    <div className="eyebrow hero-meta">
-                      <span className="small-badge">
-                        {selected.type === "game" ? "K.OS OYUN" : "K.OS UYGULAMA"}
+                    {selected.type === "game" ? selected.game.name : selected.app.name}
+                  </h1>
+                  <div className="k-meta">
+                    {heroMeta.map((part, index) => (
+                      <span key={part}>
+                        {index > 0 && <i aria-hidden="true" />}
+                        {part}
                       </span>
-                      <span className="eyebrow-dot" />
-                      {selected.type === "game" ? (
-                        <>
-                          <Icon name="controller" />
-                          {selected.game.controller === "full"
-                            ? "TAM KUMANDA DESTEĞİ"
-                            : selected.game.controller === "partial"
-                              ? "KISMİ KUMANDA DESTEĞİ"
-                              : "KUMANDA DESTEĞİ BİLİNMİYOR"}
-                        </>
-                      ) : selected.app.needsNet ? (
-                        "İNTERNET BAĞLANTISI GEREKLİ"
-                      ) : (
-                        "KONSOLUNDA HAZIR"
-                      )}
-                    </div>
-                    <h1>{selected.type === "game" ? selected.game.name : selected.app.name}</h1>
-                    <p>
-                      {selected.type === "game"
-                        ? selected.resume
-                          ? T.heroResume
-                          : T.heroNew
-                        : selected.app.description}
-                    </p>
+                    ))}
                   </div>
-                  <div className="hero-actions">
+                  <p className="k-desc">
+                    {selected.type === "game"
+                      ? selected.resume
+                        ? T.heroResume
+                        : T.heroNew
+                      : selected.app.description}
+                  </p>
+                  <div className="k-actions">
                     <FocusButton
                       id="hero-play"
-                      className="primary-button"
-                      data-sound={selected.type === "game" ? "none" : undefined}
-                      up={`tile-${homeIndex}`}
-                      down="widget-library"
+                      className="k-primary"
+                      up="nav-home"
+                      down={`tile-${homeIndex}`}
+                      left="#"
                       right={selected.type === "game" ? "hero-options" : "#"}
+                      data-sound={selected.type === "game" ? "none" : undefined}
                       onClick={activateSelected}
                     >
                       <Icon
@@ -641,7 +588,7 @@ export default function App() {
                           selected.type === "game"
                             ? "play"
                             : selected.app.id === "windows"
-                              ? "windows"
+                              ? "switch"
                               : "chevron"
                         }
                       />
@@ -650,164 +597,114 @@ export default function App() {
                     {selected.type === "game" && (
                       <FocusButton
                         id="hero-options"
-                        className="circle-button"
+                        className="k-circle"
                         aria-label="Oyun seçenekleri"
-                        up={`tile-${homeIndex}`}
+                        up="nav-home"
                         left="hero-play"
-                        down="widget-controller"
+                        right="#"
+                        down={`tile-${homeIndex}`}
                         onClick={() => {
                           setContextGame(selected.game);
                           setDialog("options");
                         }}
                       >
-                        •••
+                        <span aria-hidden="true">•••</span>
                       </FocusButton>
                     )}
-                    {selected.type === "game" && (
-                      <span className="playtime">
-                        <Icon name="clock" />
-                        {formatPlaytime(selected.game.playtimeMin)} oynandı
-                      </span>
-                    )}
-                  </div>
-                  <div className="hero-index" aria-hidden="true">
-                    <span>{String(homeIndex + 1).padStart(2, "0")}</span>
-                    <div>
-                      {homeItems.map((_, index) => (
-                        <i key={index} className={homeIndex === index ? "active" : ""} />
-                      ))}
-                    </div>
-                    <span>{String(homeItems.length).padStart(2, "0")}</span>
                   </div>
                 </section>
 
-                <section className="your-space">
-                  <div className="space-heading">
-                    <h2>
-                      {T.spaceTitle}<span>{T.spaceSubtitle}</span>
-                    </h2>
-                    <span className="small-label">
-                      <i />
-                      K.OS HAZIR
-                    </span>
-                  </div>
-                  <div className="widget-grid">
-                    <FocusButton
-                      id="widget-library"
-                      className="widget library-widget"
-                      up="hero-play"
-                      down="#"
-                      onClick={() => setScreen("library")}
-                    >
-                      <div className="widget-top">
-                        <span>
-                          <Icon name="grid" />
-                          Oyun arşivin
-                        </span>
-                        <Icon name="chevron" />
-                      </div>
-                      <div className="library-widget-value">
-                        {library.length.toString().padStart(2, "0")}
-                        <span>keşfedilecek dünya</span>
-                      </div>
-                      {!live && (
-                        <div className="storage-meter">
-                          <i
-                            style={{
-                              width: `${(systemSample.storageUsedGB / systemSample.storageTotalGB) * 100}%`,
-                            }}
-                          />
-                        </div>
+                <section className="k-rail" aria-label="Oyunlar ve uygulamalar">
+                  {homeItems.some((item) => item.type === "game") && (
+                    <div className="k-games">
+                      {homeItems.map((item, itemIndex) =>
+                        item.type !== "game" ? null : (
+                          <FocusButton
+                            key={item.game.appid}
+                            id={`tile-${itemIndex}`}
+                            className={`k-tile ${homeIndex === itemIndex ? "is-selected" : ""}`}
+                            aria-label={item.game.name}
+                            up="hero-play"
+                            down="pill-library"
+                            left="#"
+                            right="#"
+                            data-sound="none"
+                            onFocus={() => setHomeIndex(itemIndex)}
+                            onClick={() => activateGame(item.game)}
+                          >
+                            <Art src={item.game.art.portrait} name={item.game.name} />
+                            {item.resume && <span className="k-live" aria-label="Şu an açık" />}
+                          </FocusButton>
+                        ),
                       )}
-                      <div className="widget-foot">
-                        <span>Konsol depolaması</span>
-                        <span>
-                          {live
-                            ? T.storageSoon
-                            : `${(systemSample.storageTotalGB - systemSample.storageUsedGB).toLocaleString("tr-TR")} GB boş`}
-                        </span>
-                      </div>
-                    </FocusButton>
-                    <FocusButton
-                      id="widget-controller"
-                      className="widget"
-                      up="hero-play"
-                      down="#"
-                      onClick={() => openSettings("controller")}
-                    >
-                      <div className="widget-top">
-                        <span>
-                          <Icon name="controller" />
-                          Kumandan
-                        </span>
-                        <span className="status-pill">
-                          {controllerLink.linked ? "BAĞLI" : "HAZIR"}
-                        </span>
-                      </div>
-                      <div className="controller-widget-body">
-                        <Icon name="controller" />
-                        <div>
-                          <strong>{battery === null ? "-" : `%${battery}`}</strong>
-                          <span>{battery === null ? T.noBattery : live ? "Pil durumu" : "Örnek pil durumu"}</span>
-                        </div>
-                      </div>
-                      <div className="widget-foot">
-                        <span>
-                          {controllerLink.linked
-                            ? `${controllerLink.count} kumanda bağlı`
-                            : "Kumanda bağlantısı bekleniyor"}
-                        </span>
-                        <Icon name="chevron" />
-                      </div>
-                    </FocusButton>
-                    <FocusButton
-                      id="widget-network"
-                      className="widget"
-                      up={selected.type === "game" ? "hero-options" : "hero-play"}
-                      down="#"
-                      onClick={() => openSettings("network")}
-                    >
-                      <div className="widget-top">
-                        <span>
-                          <Icon name={online ? "wifi" : "wifiOff"} />
-                          Bağlantı durumu
-                        </span>
-                        <Icon name="chevron" />
-                      </div>
-                      <h3>{online ? T.netOnline : T.netOffline}</h3>
-                      <p>
-                        {online
-                          ? live
-                            ? quick?.net?.wifi || "Bağlı"
-                            : quickMenuData.net.wifi
-                          : "İnternet bağlantısı yok"}
-                      </p>
-                      <div className="widget-foot">
-                        <span>{online ? "Bağlantıyı yönet" : "Oyunların oynamaya hazır"}</span>
-                        <span className="tiny-dot" />
-                      </div>
-                    </FocusButton>
-                    <FocusButton
-                      id="widget-capture"
-                      className="widget capture-widget"
-                      up={selected.type === "game" ? "hero-options" : "hero-play"}
-                      down="#"
-                      data-sound="none"
-                      onClick={() => notify(T.notWired, "error")}
-                    >
-                      <div className="capture-shade" />
-                      <div className="widget-top">
-                        <span>
-                          <Icon name="capture" />
-                          Son kare
-                        </span>
-                      </div>
-                      <div className="capture-label">
-                        Bazı anlar saklanmalı.<small>{T.screenshotSoon}</small>
-                        <Icon name="chevron" />
-                      </div>
-                    </FocusButton>
+                    </div>
+                  )}
+                  {homeItems.some((item) => item.type === "game") && (
+                    <span className="k-rail-divider" aria-hidden="true" />
+                  )}
+                  <div className="k-dock" role="group" aria-label="Uygulamalar">
+                    {homeItems.map((item, itemIndex) =>
+                      item.type !== "app" ? null : (
+                        <FocusButton
+                          key={item.app.id}
+                          id={`tile-${itemIndex}`}
+                          className={`k-dock-app k-app-${item.app.kind} ${homeIndex === itemIndex ? "is-selected" : ""}`}
+                          aria-label={item.app.name}
+                          up="hero-play"
+                          down="pill-library"
+                          left="#"
+                          right="#"
+                          onFocus={() => setHomeIndex(itemIndex)}
+                          onClick={() => activateApp(item.app)}
+                        >
+                          <AppMark kind={item.app.kind} mark={item.app.mark} />
+                        </FocusButton>
+                      ),
+                    )}
                   </div>
+                </section>
+
+                <section className="k-status" aria-label="Sistem durumu">
+                  <FocusButton
+                    id="pill-library"
+                    className="k-pill"
+                    up={`tile-${homeIndex}`}
+                    onClick={() => setScreen("library")}
+                  >
+                    <strong>{library.length.toString().padStart(2, "0")}</strong>
+                    <span>oyun arşivinde</span>
+                  </FocusButton>
+                  <FocusButton
+                    id="pill-controller"
+                    className="k-pill"
+                    up={`tile-${homeIndex}`}
+                    onClick={() => openSettings("controller")}
+                  >
+                    <i className={controllerLink.linked ? "is-on" : ""} aria-hidden="true" />
+                    {controllerLink.linked ? "Kumanda bağlı" : "Kumanda bekleniyor"}
+                    {battery !== null && <span>%{battery}</span>}
+                  </FocusButton>
+                  <FocusButton
+                    id="pill-network"
+                    className="k-pill"
+                    up={`tile-${homeIndex}`}
+                    onClick={() => openSettings("network")}
+                  >
+                    <Icon name={online ? "wifi" : "wifiOff"} />
+                    {online ? (live ? quick?.net?.wifi || "İnternet" : quickMenuData.net.wifi) : "Çevrimdışı"}
+                    <span>{online ? "Çevrimiçi" : "Oyunların hazır"}</span>
+                  </FocusButton>
+                  <FocusButton
+                    id="pill-capture"
+                    className="k-pill"
+                    up={`tile-${homeIndex}`}
+                    data-sound="none"
+                    onClick={() => notify(T.notWired, "error")}
+                  >
+                    <Icon name="capture" />
+                    Son kare
+                    <span>Henüz yok</span>
+                  </FocusButton>
                 </section>
               </>
             )}
@@ -999,6 +896,8 @@ export default function App() {
                 battery={battery}
                 profileName={profileName}
                 uiSounds={uiSounds}
+                profile={profile}
+                onProfile={setProfile}
                 onUiSounds={(on) => {
                   setSoundsOn(on);
                   setUiSounds(on);
@@ -1136,8 +1035,15 @@ export default function App() {
       )}
       {toast && (
         <div className="toast" role="status">
-          <Icon name="info" />
+          <span className="k-ping" aria-hidden="true" />
           {toast}
+        </div>
+      )}
+      {launchKey > 0 && (
+        <div className="k-launch" key={launchKey} aria-hidden="true">
+          <i />
+          <i />
+          <b />
         </div>
       )}
     </main>

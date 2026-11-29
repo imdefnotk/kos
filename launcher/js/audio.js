@@ -5,8 +5,9 @@
   chimes), so it is original and needs no music files. Each theme color plays
   in its own key.
 
-  The short UI sounds now come from sound files (js/uisound.js, audio/ui/).
-  The tones made here are only a fallback if those files are missing.
+  The short UI sounds are made here too (move, select, back, open; other
+  names such as tab or error map to these). js/uisound.js makes the same tones
+  for the Quick Menu and K.OS Home (Yeni).
 
   To use your own music instead, put a file named ambient.mp3 (or ambient.ogg)
   in the launcher's audio folder. It then loops in place of the generated music.
@@ -245,7 +246,7 @@
     wake: wake,
     setMusic: function (on) { musicOn = on; wake(); applyLevel(1.5); },
     setLevel: function (l) { if (LEVELS[l]) { level = l; applyLevel(0.6); } },
-    setUi: function (on) { uiOn = on; if (window.KOSUiSound) { KOSUiSound.setOn(on); } },
+    setUi: function (on) { uiOn = on; },
     setTheme: function (hex) {
       var r = KEYS[String(hex).toUpperCase()];
       root = typeof r === 'number' ? r : 50;
@@ -257,9 +258,6 @@
     },
     ui: function (kind) {
       if (!uiOn) { return; }
-      // The sound files (js/uisound.js) come first; the generated tones below
-      // are only used when a file could not be loaded.
-      if (window.KOSUiSound && KOSUiSound.play(kind)) { return; }
       if (!ctx || ctx.state !== 'running') { return; }
       if (kind === 'tab') { kind = 'move'; }
       if (kind === 'launch' || kind === 'menu-open') { kind = 'open'; }
