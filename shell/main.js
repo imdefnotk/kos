@@ -532,9 +532,10 @@ function showMenu() {
   menuWin.webContents.send('kos-menu-show');
   if (GAMESCOPE) {
     // Shown as a gamescope overlay at exactly the screen's size, never focused.
-    // The focus helper makes it visible (gamescope keeps drawing an overlay
-    // even when hidden, so closed it is made fully see-through instead).
-    menuWin.showInactive();
+    // The focus helper makes it visible. It is never hidden again: gamescope
+    // stops listening to a hidden window, so closing it is done by making it
+    // fully see-through instead (29 Nov test: hiding made it stick on screen).
+    if (!menuWin.isVisible()) { menuWin.showInactive(); }
     const visible = () => {};
     focusAction('menu-show', visible, visible);
   } else {
@@ -568,12 +569,14 @@ function hideMenu(giveBack) {
     // Opened again in the meantime: keep it
     if (token !== hideToken || menuOpen) { return; }
     if (alive(menuWin)) {
+      menuWin.webContents.send('kos-menu-hide');
       if (GAMESCOPE) {
+        // See-through instead of hidden (see showMenu)
         const gone = () => {};
         focusAction('menu-hide', gone, gone);
+      } else {
+        menuWin.hide();
       }
-      menuWin.webContents.send('kos-menu-hide');
-      menuWin.hide();
     }
   };
   if (giveBack && !menuOverHome) {

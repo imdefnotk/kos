@@ -183,11 +183,23 @@ if [ -f "${GS_TEST}" ]; then
         export XDG_SESSION_DESKTOP=gamescope
         log "starting the gamescope TEST session ($(gamescope --version 2>&1 | grep -m1 -i gamescope))"
         echo "$(date +%s)" > "${STATE_DIR}/gamescope-test-started"
+        # The main display (remembered by kos-single-display in normal K.OS).
+        # Without it gamescope may pick or wake the other monitor.
+        GS_ARGS=()
+        MAIN_DISPLAY="$(head -n 1 "${STATE_DIR}/main-display" 2>/dev/null | tr -cd 'A-Za-z0-9-')"
+        if [ -n "${MAIN_DISPLAY}" ]; then
+            GS_ARGS+=(--prefer-output "${MAIN_DISPLAY}")
+        fi
+        # HDR: off in the dev build (NVIDIA), allowed in the release build (AMD)
+        if [ -e /proc/driver/nvidia ]; then
+            export KOS_HDR_OFF=1
+        fi
+        log "gamescope test: main display ${MAIN_DISPLAY:-(not known yet)}, HDR $([ "${KOS_HDR_OFF:-}" = 1 ] && echo off || echo allowed)"
         started=$(date +%s)
         # --steam             : gamescope's console mode (overlays, focus control)
         # --xwayland-count 1  : one X11 screen for K.OS Home, the Quick Menu,
         #                       games and Chrome, so the K.OS focus helper sees them all
-        gamescope --steam --xwayland-count 1 -- /usr/libexec/kos-shell >> "${LOG}" 2>&1
+        gamescope --steam --xwayland-count 1 "${GS_ARGS[@]}" -- /usr/libexec/kos-shell >> "${LOG}" 2>&1
         code=$?
         log "gamescope test session ended after $(( $(date +%s) - started ))s (exit code ${code}), next start is normal K.OS"
         echo 0 > "${FAILS_FILE}"

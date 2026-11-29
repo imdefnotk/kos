@@ -45,6 +45,10 @@ FLAGS=(
     "--password-store=basic"
     "--start-fullscreen"
 )
+if [ "${KOS_GAMESCOPE:-}" = "1" ]; then
+    # gamescope test session: gamescope only shows X11 windows
+    FLAGS+=("--ozone-platform=x11")
+fi
 
 if [ "${MODE}" = "app" ]; then
     exec flatpak run "${BROWSER_ID}" "${FLAGS[@]}" "--app=${URL}"

@@ -50,6 +50,9 @@ STEAM_LAUNCHER_ID = 769
 STEAM_ALLOWED = re.compile(r"sign in|giri|guard|login|update|güncelle", re.I)
 STEAM_NEVER = re.compile(r"big picture", re.I)
 OPAQUE = 0xFFFFFFFF
+# Dev build (NVIDIA): HDR stays off, Steam keeps switching it on (owner decision
+# 29 Nov: no HDR in the dev build, HDR in the release build). Set by kos-start-session.
+HDR_OFF = os.environ.get("KOS_HDR_OFF") == "1"
 TICK = 0.15
 # What the helper last saw, kept after the test session for kos-diag
 STATE_FILE = os.path.join(os.path.dirname(LOG), "gamescope-focus-state.json")
@@ -225,6 +228,8 @@ class Focus:
         self.kind = {}          # window -> counts as a game or app (True / False)
         self.last_check = 0.0
         self.overwritten = 0
+        self.logged = set()
+        self.hdr_fixed = 0
         self.steam_wanted = False  # the Steam tile was chosen (until K.OS Home is asked for)
         self.home = None
         self.menu = None
@@ -244,6 +249,12 @@ class Focus:
             if w in self.marked:
                 continue
             t = self.scr.title(w)
+            if t and w not in self.logged and t not in (MENU_TITLE, HOME_TITLE):
+                # Every titled window once, so the diag shows windows gamescope
+                # never offers (29 Nov: the Netflix window never appeared)
+                self.logged.add(w)
+                ww, hh = self.scr.size(w)
+                log("window exists: 0x%x %s \"%s\" %dx%d" % (w, self.scr.wm_class(w), t[:40], ww, hh))
             if t == MENU_TITLE:
                 # Invisible until K.OS opens it (gamescope keeps drawing an
                 # overlay even when it is hidden, unless it is see-through)
@@ -282,6 +293,13 @@ class Focus:
         if now - self.last_scan > 0.5:
             self.last_scan = now
             self.scan_tree()
+
+        if HDR_OFF and self.scr.numbers(self.scr.root, "GAMESCOPE_DISPLAY_HDR_ENABLED") not in ([], [0]):
+            self.scr.set_number(self.scr.root, "GAMESCOPE_DISPLAY_HDR_ENABLED", 0)
+            self.scr.flush()
+            self.hdr_fixed += 1
+            if self.hdr_fixed in (1, 10, 100):
+                log("HDR was switched on (%d times so far), K.OS switched it off (dev build)" % self.hdr_fixed)
 
         flat = self.scr.numbers(self.scr.root, "GAMESCOPE_FOCUSABLE_WINDOWS")
         triplets = [(flat[i], flat[i + 1], flat[i + 2]) for i in range(0, len(flat) - 2, 3)]
@@ -393,6 +411,8 @@ class Focus:
                 "mode": self.mode,
                 "steam_tile_open": self.steam_wanted,
                 "focus_overwritten_by_others": self.overwritten,
+                "hdr_switched_off": self.hdr_fixed,
+                "hdr_now": self.scr.numbers(root, "GAMESCOPE_DISPLAY_HDR_ENABLED"),
                 "home": "0x%x" % self.home if self.home else None,
                 "menu": "0x%x" % self.menu if self.menu else None,
                 "apps": [self.describe(w) for w in self.apps],
@@ -419,7 +439,11 @@ def daemon():
     os.chmod(SOCK, 0o600)
     srv.listen(8)
     srv.setblocking(False)
-    log("started (DISPLAY=%s)" % os.environ.get("DISPLAY", ""))
+    log("started (DISPLAY=%s, HDR %s)" % (os.environ.get("DISPLAY", ""), "kept off" if HDR_OFF else "allowed"))
+    if HDR_OFF:
+        # Before Steam starts, so HDR never comes on in the first place
+        scr.set_number(scr.root, "GAMESCOPE_DISPLAY_HDR_ENABLED", 0)
+        scr.flush()
     last_save = 0.0
     try:
         while True:

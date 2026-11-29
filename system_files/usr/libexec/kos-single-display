@@ -55,6 +55,22 @@ def restore():
     return 0
 
 
+MAIN_FILE = os.path.join(os.path.dirname(OFF_LIST), "main-display")
+
+
+def remember_main(name):
+    """Writes the main display's name (like DP-1) for the gamescope session,
+    which has no KDE display settings and must be told which screen to use."""
+    if not name:
+        return
+    try:
+        os.makedirs(os.path.dirname(MAIN_FILE), exist_ok=True)
+        with open(MAIN_FILE, "w", encoding="utf-8") as f:
+            f.write(name + "\n")
+    except OSError:
+        pass
+
+
 def main():
     dry = "--dry-run" in sys.argv
     if "--restore" in sys.argv:
@@ -69,6 +85,8 @@ def main():
         return 0
     enabled = [o for o in outs if o.get("enabled")]
     if len(enabled) <= 1:
+        if enabled and not dry:
+            remember_main(enabled[0].get("name"))
         print("one display on: nothing to do")
         return 0
 
@@ -77,6 +95,8 @@ def main():
         prio = o.get("priority") or 99
         return (prio, -area(o))
     keep = sorted(enabled, key=rank)[0]
+    if not dry:
+        remember_main(keep.get("name"))
     others = [o for o in enabled if o is not keep]
     print("keeping: %s" % keep.get("name"))
     args = ["kscreen-doctor"] + ["output.%s.disable" % o.get("name") for o in others]

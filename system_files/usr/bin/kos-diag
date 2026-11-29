@@ -34,6 +34,7 @@ section() { printf '\n===== %s =====\n' "$1"; }
 
     section "gamescope test"
     command -v gamescope >/dev/null 2>&1 && gamescope --version 2>&1 | head -n 3 || echo "gamescope: not installed"
+    echo "main display remembered: $(cat "${HOME}/.local/state/kos/main-display" 2>/dev/null || echo none)"
     echo "KOS_GAMESCOPE=${KOS_GAMESCOPE:-} switch file: $([ -f "${HOME}/.config/kos-gamescope-test" ] && echo on || echo off)"
     [ -f "${HOME}/.local/state/kos/gamescope-test-started" ] && echo "last test started: $(date -d "@$(cat "${HOME}/.local/state/kos/gamescope-test-started")" '+%Y-%m-%d %H:%M:%S')"
     /usr/libexec/kos-gamescope-focus state 2>&1 | head -c 3000
