@@ -10,7 +10,7 @@
 </head>
 <body>
 <!-- K.OS startup video, played once after power on (first start of K.OS Home) -->
-<video id="v" autoplay playsinline src="file:///usr/share/kos/boot/kos-startup.webm"></video>
+<video id="v" playsinline src="file:///usr/share/kos/boot/kos-startup.webm"></video>
 <script>
   'use strict';
   var finished = false;
@@ -23,8 +23,24 @@
   var v = document.getElementById('v');
   v.addEventListener('ended', done);
   v.addEventListener('error', done);
-  var p = v.play();
-  if (p && p.catch) { p.catch(done); }
+  function start() {
+    if (start.called) { return; }
+    start.called = true;
+    shownAt = Date.now();
+    var p = v.play();
+    if (p && p.catch) { p.catch(done); }
+  }
+  // ?wait=ms (gamescope test session): start once the window has focus (it is
+  // on screen then) plus that many milliseconds for the monitor. Never waits
+  // more than 4 seconds. Without it the video starts right away, as before.
+  var wait = parseInt(new URLSearchParams(location.search).get('wait') || '0', 10);
+  if (!wait) {
+    start();
+  } else {
+    var go = function () { setTimeout(start, wait); };
+    if (document.hasFocus()) { go(); } else { window.addEventListener('focus', go, { once: true }); }
+    setTimeout(start, 4000);
+  }
   // Skip with Enter, Escape or Space, or any controller button (after the first second)
   document.addEventListener('keydown', function (ev) {
     if (Date.now() - shownAt > 1000 && (ev.key === 'Enter' || ev.key === 'Escape' || ev.key === ' ')) { done(); }

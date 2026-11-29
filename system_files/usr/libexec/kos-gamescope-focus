@@ -123,6 +123,9 @@ def load_x11():
     X.XGetGeometry.restype = c_int
     X.XGetGeometry.argtypes = [c_void_p, c_ulong, POINTER(c_ulong), POINTER(c_int), POINTER(c_int),
                                POINTER(c_uint), POINTER(c_uint), POINTER(c_uint), POINTER(c_uint)]
+    X.XGetWindowAttributes.restype = c_int
+    X.XGetWindowAttributes.argtypes = [c_void_p, c_ulong, c_void_p]
+    X.XMapWindow.argtypes = [c_void_p, c_ulong]
     X.XFree.argtypes = [c_void_p]
     X.XFlush.argtypes = [c_void_p]
     X.XSync.argtypes = [c_void_p, c_int]
@@ -133,6 +136,17 @@ def load_x11():
     ERROR_HANDLER = handler_type(lambda d, e: 0)
     X.XSetErrorHandler.argtypes = [handler_type]
     X.XSetErrorHandler(ERROR_HANDLER)
+
+
+class XWindowAttributes(ctypes.Structure):
+    _fields_ = [("x", c_int), ("y", c_int), ("width", c_int), ("height", c_int),
+                ("border_width", c_int), ("depth", c_int), ("visual", c_void_p), ("root", c_ulong),
+                ("c_class", c_int), ("bit_gravity", c_int), ("win_gravity", c_int),
+                ("backing_store", c_int), ("backing_planes", c_ulong), ("backing_pixel", c_ulong),
+                ("save_under", c_int), ("colormap", c_ulong), ("map_installed", c_int),
+                ("map_state", c_int), ("all_event_masks", ctypes.c_long),
+                ("your_event_mask", ctypes.c_long), ("do_not_propagate_mask", ctypes.c_long),
+                ("override_redirect", c_int), ("screen", c_void_p)]
 
 
 class Screen:
@@ -192,6 +206,17 @@ class Screen:
             return 0, 0
         return w.value, h.value
 
+    def attributes(self, win):
+        """(map state, override redirect, window class) or None.
+        map state: 0 unmapped, 1 unviewable, 2 viewable."""
+        a = XWindowAttributes()
+        if not X.XGetWindowAttributes(self.dpy, win, ctypes.byref(a)):
+            return None
+        return a.map_state, bool(a.override_redirect), a.c_class
+
+    def map(self, win):
+        X.XMapWindow(self.dpy, win)
+
     def children(self):
         r, p, kids, n = c_ulong(), c_ulong(), POINTER(c_ulong)(), c_uint()
         if not X.XQueryTree(self.dpy, self.root, ctypes.byref(r), ctypes.byref(p), ctypes.byref(kids), ctypes.byref(n)):
@@ -229,6 +254,8 @@ class Focus:
         self.last_check = 0.0
         self.overwritten = 0
         self.logged = set()
+        self.vrr_saved = None    # VRR value before the Quick Menu paused it
+        self.attr_seen = {}      # Chrome window -> (map state, first seen time, last logged state)
         self.hdr_fixed = 0
         self.steam_wanted = False  # the Steam tile was chosen (until K.OS Home is asked for)
         self.home = None
@@ -254,7 +281,10 @@ class Focus:
                 # never offers (29 Nov: the Netflix window never appeared)
                 self.logged.add(w)
                 ww, hh = self.scr.size(w)
-                log("window exists: 0x%x %s \"%s\" %dx%d" % (w, self.scr.wm_class(w), t[:40], ww, hh))
+                attr = self.scr.attributes(w)
+                log("window exists: 0x%x %s \"%s\" %dx%d state=%s" % (w, self.scr.wm_class(w), t[:40], ww, hh, attr))
+            if t and "chrome" in self.scr.wm_class(w):
+                self.check_chrome(w, t)
             if t == MENU_TITLE:
                 # Invisible until K.OS opens it (gamescope keeps drawing an
                 # overlay even when it is hidden, unless it is see-through)
@@ -267,6 +297,27 @@ class Focus:
                 self.scr.set_number(w, "STEAM_GAME", STEAM_LAUNCHER_ID)
                 self.marked.add(w)
                 log("K.OS Home window 0x%x marked as launcher" % w)
+
+    def check_chrome(self, w, title):
+        """29 Nov test: the Netflix window existed but gamescope never offered it.
+        Logs its state when it changes. A Chrome window with a page title that
+        stays unmapped for 3 seconds is mapped by K.OS."""
+        attr = self.scr.attributes(w)
+        if attr is None:
+            return
+        now = time.monotonic()
+        state, first, last = self.attr_seen.get(w, (None, now, None))
+        if attr != last:
+            log("Chrome window 0x%x \"%s\": map state %d, override redirect %s, class %d"
+                % (w, title[:40], attr[0], attr[1], attr[2]))
+        if attr[0] != 0:
+            first = now
+        elif now - first > 3 and not attr[1] and attr[2] == 1:
+            log("Chrome window 0x%x stayed hidden for 3 seconds, K.OS shows it" % w)
+            self.scr.map(w)
+            self.scr.flush()
+            first = now + 30  # try again only after a while
+        self.attr_seen[w] = (attr[0], first, attr)
 
     def is_app(self, w, appid, pid):
         if w in self.marked:
@@ -402,7 +453,22 @@ class Focus:
             self.scan_tree()
             if not self.menu:
                 return "none"
+            root = self.scr.root
+            if cmd == "menu-show" and self.target == self.home and self.vrr_saved is None:
+                # gamescope does not redraw for an overlay while VRR is on
+                # (steamcompmgr.cpp "HACK: If VRR is active, prevent external
+                # overlays ... from repainting"). Over a game the game's own
+                # frames redraw the screen; K.OS Home stands still, so the
+                # Quick Menu never appeared (29 Nov test). VRR off while it is open.
+                self.vrr_saved = self.scr.numbers(root, "GAMESCOPE_VRR_ENABLED")
+                if self.vrr_saved not in ([], [0]):
+                    self.scr.set_number(root, "GAMESCOPE_VRR_ENABLED", 0)
+                    log("VRR paused while the Quick Menu is open over K.OS Home")
             self.scr.set_number(self.menu, "_NET_WM_WINDOW_OPACITY", OPAQUE if cmd == "menu-show" else 0)
+            if cmd == "menu-hide" and self.vrr_saved is not None:
+                if self.vrr_saved not in ([], [0]):
+                    self.scr.set_number(root, "GAMESCOPE_VRR_ENABLED", self.vrr_saved[0])
+                self.vrr_saved = None
             self.scr.flush()
             return "ok"
         if cmd == "state":
@@ -413,6 +479,8 @@ class Focus:
                 "focus_overwritten_by_others": self.overwritten,
                 "hdr_switched_off": self.hdr_fixed,
                 "hdr_now": self.scr.numbers(root, "GAMESCOPE_DISPLAY_HDR_ENABLED"),
+                "vrr_now": self.scr.numbers(root, "GAMESCOPE_VRR_ENABLED"),
+                "chrome_windows": {"0x%x" % w: list(v[2]) for w, v in self.attr_seen.items() if v[2]},
                 "home": "0x%x" % self.home if self.home else None,
                 "menu": "0x%x" % self.menu if self.menu else None,
                 "apps": [self.describe(w) for w in self.apps],

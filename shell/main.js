@@ -55,7 +55,7 @@ const DEV = process.env.KOS_DEV === '1';
 // on top of the game, so the game never loses focus.
 const GAMESCOPE = process.env.KOS_GAMESCOPE === '1';
 const FOCUS_SOCKET = path.join(process.env.XDG_RUNTIME_DIR || '/tmp', 'kos-focus.sock');
-const INTRO_MAX_MS = 15000; // never wait longer than this for the intro
+const INTRO_MAX_MS = 19000; // never wait longer than this for the intro (10 s video + up to 4 s wait under gamescope)
 
 // Sound may start without a button press (home music, intro video)
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -283,7 +283,9 @@ function createWindow() {
   });
 
   if (!introDone) {
-    win.loadFile(path.join(__dirname, 'intro.html'));
+    // gamescope: wait until K.OS Home is really on screen and the monitor has
+    // switched modes, or the first seconds play on a black screen (29 Nov test)
+    win.loadFile(path.join(__dirname, 'intro.html'), GAMESCOPE ? { query: { wait: '1500' } } : undefined);
     setTimeout(finishIntro, INTRO_MAX_MS);
   } else {
     showWaiting();
