@@ -653,3 +653,183 @@
   pointer-events: none;
 }
 .k-dev b { color: #e5322d; letter-spacing: 0.1rem; }
+
+/* ================= Round 13b: readability from the sofa =================
+   (owner-approved points from the 30 Nov review) */
+
+/* Dark shading at the top and bottom edge of Home, so the clock, icons and
+   button hints stay readable over bright game art */
+.screen-home .world-vignette {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--k-base) 82%, transparent) 0%, color-mix(in srgb, var(--k-base) 40%, transparent) 9%, transparent 17%),
+    linear-gradient(90deg, var(--k-base) 0%, var(--k-base) 30%, color-mix(in srgb, var(--k-base) 86%, transparent) 42%, color-mix(in srgb, var(--k-base) 35%, transparent) 62%, color-mix(in srgb, var(--k-base) 5%, transparent) 80%, color-mix(in srgb, var(--k-base) 25%, transparent) 100%),
+    linear-gradient(0deg, var(--k-base) 0%, color-mix(in srgb, var(--k-base) 92%, transparent) 22%, color-mix(in srgb, var(--k-base) 20%, transparent) 48%, transparent 62%, color-mix(in srgb, var(--k-base) 55%, transparent) 100%);
+}
+
+/* Clock, network, controller and profile sit on one dark glass pill */
+.system-tray {
+  gap: 2.2rem;
+  padding: 0.7rem 0.8rem 0.7rem 2.2rem;
+  border-radius: 99rem;
+  background: color-mix(in srgb, var(--k-base) 68%, transparent);
+  border: 0.1rem solid var(--k-line);
+  backdrop-filter: blur(1.6rem);
+}
+.tray-network .icon, .tray-battery .icon { width: 2.3rem; height: 2.3rem; color: var(--k-text); }
+
+/* The current section is a clear pill in the profile's color (no thin dash) */
+.section-nav { gap: 1.2rem; }
+.section-nav .focusable { font-size: 2rem; padding: 0.9rem 2rem; border-radius: 99rem; color: var(--k-muted); }
+.section-nav .is-current {
+  color: var(--k-text);
+  background: color-mix(in srgb, var(--k-accent) 20%, transparent);
+  box-shadow: inset 0 0 0 0.12rem color-mix(in srgb, var(--k-accent) 45%, transparent);
+}
+.section-nav .is-current:after, .section-nav .is-current:before { display: none !important; }
+.section-nav > .shoulder-hint:first-child { margin-right: 0.4rem; }
+.section-nav > .shoulder-hint:last-child { margin-left: 0.4rem; }
+
+/* Bigger LB / RB badges and button hints (about 25 percent) */
+.shoulder-hint {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--k-text);
+  border: 0.13rem solid rgba(255, 255, 255, 0.3);
+  border-radius: 0.6rem;
+  padding: 0.2rem 0.6rem;
+}
+.hint-bar { font-size: 1.3rem; min-height: 3.6rem; }
+.screen-home .hint-bar { bottom: 0.8rem; }
+.screen-home .input-hints {
+  gap: 2.2rem;
+  padding: 0.7rem 2rem;
+  border-radius: 99rem;
+  background: color-mix(in srgb, var(--k-base) 72%, transparent);
+  border: 0.1rem solid var(--k-line);
+  backdrop-filter: blur(1.6rem);
+}
+.input-hints > span { color: var(--k-text); }
+.pad-key { width: 2.1rem; height: 2.1rem; font-size: 1.1rem; font-weight: 700; border-width: 0.15rem; color: var(--k-text); }
+.pad-shoulder { height: 1.7rem; font-size: 0.95rem; font-weight: 700; }
+
+/* Status line: quiet text at rest, a pill only when chosen (they are buttons:
+   library, controller and network settings) */
+.k-pill {
+  background: transparent;
+  border-color: transparent;
+  backdrop-filter: none;
+  font-size: 1.6rem;
+  color: var(--k-muted);
+  padding: 0 1.6rem;
+}
+.k-pill > strong { color: var(--k-text); }
+.k-pill:focus { background: var(--k-glass); color: var(--k-text); }
+.k-status { gap: 0.4rem; left: 0.3rem; }
+
+/* App dock: a soft brand tint behind each app, and the chosen app's name above it */
+.k-app-netflix { background: linear-gradient(160deg, rgba(229, 9, 20, 0.22), var(--k-base)); }
+.k-app-hbo { background: linear-gradient(160deg, rgba(120, 90, 255, 0.22), var(--k-base)); }
+.k-app-xbox { background: linear-gradient(160deg, rgba(34, 197, 94, 0.2), var(--k-base)); }
+.k-app-browser { background: linear-gradient(160deg, rgba(56, 140, 248, 0.2), var(--k-base)); }
+.k-app-steam { background: linear-gradient(160deg, rgba(96, 140, 220, 0.2), var(--k-base)); }
+.k-app-steam .app-mark { color: #b9cdf2; }
+.k-app-windows .app-mark { color: #9fd2ff; }
+.k-dock-app { position: relative; }
+.k-dock-label {
+  position: absolute;
+  bottom: calc(100% + 0.6rem);
+  left: 50%;
+  translate: -50% 0;
+  white-space: nowrap;
+  font: 600 1.15rem/1 "Inter", sans-serif;
+  color: var(--k-text);
+  opacity: 0;
+  transition: opacity var(--k-move) var(--k-ease);
+  pointer-events: none;
+}
+.k-dock-app.is-selected .k-dock-label { opacity: 1; }
+
+/* Eyebrow: bigger, and no dot unless the game is running */
+.k-eyebrow { font-size: 1.5rem; }
+
+/* Game logo as the title (text title kept for screen readers) */
+.k-title { position: relative; }
+.k-title-logo {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  max-width: 62rem;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: left bottom;
+  opacity: 0;
+  transition: opacity 240ms var(--k-ease);
+  filter: drop-shadow(0 0.4rem 2rem rgba(0, 0, 0, 0.6));
+}
+.k-title.has-logo .k-title-logo { opacity: 1; }
+.k-title.has-logo .k-title-text { opacity: 0; }
+
+/* Idle dim (round 13b): after 5 minutes without a press, everything fades
+   except a slow picture and the breathing K. logo in the corner */
+.kos-shell > :not(.world):not(.k-idle):not(.toast) { transition: opacity 1.2s ease; }
+.kos-shell.is-idle > :not(.world):not(.k-idle):not(.toast) { opacity: 0; }
+.kos-shell .world { transition: opacity 1.2s ease; }
+.kos-shell.is-idle .world { opacity: 0.35; }
+.k-idle {
+  position: absolute;
+  right: 4rem;
+  bottom: 3.5rem;
+  z-index: 50;
+  font-size: 3rem;
+  opacity: 0.85;
+  animation: k-idle-in 1.2s ease both;
+}
+.k-idle .logo { font-size: 4.4rem; }
+@keyframes k-idle-in { from { opacity: 0; } }
+
+/* ================= Round 13b: Yeni Quick Menu ================= */
+/* Güç: hold A, the chosen row fills from left to right in 0.8 s */
+.qm-item { position: relative; overflow: hidden; }
+.qm-item > * { position: relative; }
+.qm-item.is-armed::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--k-red) 55%, transparent), color-mix(in srgb, var(--k-red) 30%, transparent));
+  transform-origin: left center;
+  animation: qm-hold 800ms linear both;
+}
+@keyframes qm-hold { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.qm-item .qm-item-icon { color: var(--k-soft); width: 1.9rem; height: 1.9rem; align-self: center; }
+
+/* Bar: the label is always there and folds open, so the chosen pill grows
+   smoothly instead of jumping */
+.qm-control { gap: 0; transition: padding var(--k-move) var(--k-ease), background-color var(--k-move) var(--k-ease), color var(--k-move) var(--k-ease), box-shadow var(--k-move) var(--k-ease); }
+.qm-control > b {
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: max-width var(--k-move) var(--k-ease), opacity var(--k-move) var(--k-ease), margin var(--k-move) var(--k-ease);
+}
+.qm-control.is-current > b { max-width: 20rem; opacity: 1; margin-left: 1.1rem; }
+
+/* Session time on the now-playing card */
+.qm-session { margin-top: 0.8rem; font-size: 1.5rem; color: var(--k-soft); }
+
+/* Bigger hints in the Quick Menu too (round 13b, about 25 percent) */
+.qm-hints { font-size: 1.6rem; color: var(--k-text); }
+
+/* Son kare (round 13b): small thumbnail in the pill, full screen on A */
+.k-pill-thumb { width: 4.6rem; height: 2.6rem; border-radius: 0.5rem; object-fit: cover; box-shadow: 0 0 0 0.1rem var(--k-line); }
+.k-shot-view {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--k-base) 94%, transparent);
+  animation: k-idle-in 200ms ease both;
+}
+.k-shot-view > img { max-width: 88%; max-height: 82%; border-radius: 1.2rem; box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.6); }
+.k-shot-view > span { position: absolute; right: 4rem; bottom: 3rem; display: flex; gap: 0.8rem; align-items: center; font-size: 1.5rem; color: var(--k-text); }

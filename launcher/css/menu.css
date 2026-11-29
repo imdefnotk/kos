@@ -113,3 +113,18 @@ h1, p { margin: 0; }
 .k-bump-down { --k-bump: 8px; animation: k-bump-y 240ms cubic-bezier(0.2, 0.7, 0.2, 1); }
 @keyframes k-press { 0%, 100% { scale: 1; } 35% { scale: 0.95; } }
 .k-press { animation: k-press 170ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+
+/* Round 13b: slimmer cards (about 20 percent less height), area moved down
+   so the row still ends just above the hints; darker bottom so nothing from
+   K.OS Home shows through */
+.area { top: 460px; }
+.cards-wrap { height: 290px; }
+.card { height: 250px; padding: 22px 26px; }
+.card.focused { height: 290px; }
+.card .card-icon { left: 22px; top: 22px; width: 48px; height: 48px; border-radius: 13px; }
+.card .card-icon svg { width: 26px; height: 26px; }
+.card .big { font-size: 64px; }
+.shade {
+  background: linear-gradient(to bottom, rgba(10,10,12,0.20) 0%, rgba(10,10,12,0.30) 30%,
+              rgba(10,10,12,0.88) 52%, rgba(10,10,12,0.98) 100%);
+}

@@ -1162,6 +1162,39 @@ def take_screenshot(delay=0.8):
     return path
 
 
+def latest_screenshot():
+    """Newest K.OS screenshot (round 13b, "Son kare"): (path, taken time) or None."""
+    if IS_WINDOWS:
+        return None
+    folder = pictures_dir()
+    try:
+        shots = [os.path.join(folder, n) for n in os.listdir(folder) if n.lower().endswith(".png")]
+    except OSError:
+        return None
+    shots = [f for f in shots if os.path.isfile(f) and os.path.getsize(f) > 0]
+    if not shots:
+        return None
+    newest = max(shots, key=os.path.getmtime)
+    return newest, int(os.path.getmtime(newest))
+
+
+def run_diag():
+    """Runs kos-diag for the "Tanı raporu" button (round 13b). Without a
+    terminal kos-diag never asks for a password, so the copy to Windows works
+    only when that drive can be opened without one. Returns what happened."""
+    if IS_WINDOWS or not shutil.which("kos-diag"):
+        return {"ok": False, "copied": False}
+    try:
+        r = subprocess.run(["kos-diag"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+        out = r.stdout or ""
+    except (OSError, subprocess.SubprocessError) as e:
+        log.warning("kos-diag failed: %s", e)
+        return {"ok": False, "copied": False}
+    copied = "Also copied to Windows" in out
+    log.info("kos-diag done, copied to Windows: %s", copied)
+    return {"ok": os.path.isfile(os.path.expanduser("~/kos-diag.txt")), "copied": copied}
+
+
 def power_action(kind):
     if IS_WINDOWS:
         return False
@@ -1427,6 +1460,19 @@ class Handler(BaseHTTPRequestHandler):
                             "presets": {"standard": preset_standard(), "keyboard": preset_keyboard()}})
             return
 
+        # Round 13b: "Son kare", the newest screenshot (info, and the picture itself)
+        if path == "/api/screenshot/latest":
+            shot = latest_screenshot()
+            self.send_json({"ok": True, "taken": shot[1] if shot else 0})
+            return
+        if path == "/api/screenshot/latest.png":
+            shot = latest_screenshot()
+            if shot:
+                self.send_file(shot[0])
+            else:
+                self.send_json({"ok": False, "error": "no screenshot"}, 404)
+            return
+
         m = re.match(r"^/api/art/(\d{1,10})/(portrait|hero|logo|header)$", path)
         if m:
             appid, kind = int(m.group(1)), m.group(2)
@@ -1517,6 +1563,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"ok": bool(shot), "path": shot})
             else:
                 self.send_json({"ok": power_action(path.rsplit("/", 1)[1])})
+            return
+
+        if path == "/api/diag":
+            self.send_json(run_diag())
             return
 
         if path == "/api/ui-theme":

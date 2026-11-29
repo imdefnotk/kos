@@ -668,6 +668,8 @@
       var before = state.running ? state.running.appid : null;
       // alive=false: the game's process is gone (a failed start); no "Oyuna dön" then
       state.running = r && r.appid && r.alive !== false ? { appid: r.appid, name: r.name || 'Oyun' } : null;
+      // Round 13b: the moving background rests while a game runs (more for the game)
+      stage.classList.toggle('game-running', !!state.running);
       var now = state.running ? state.running.appid : null;
       if (before !== now && state.screen === 'home' && !state.overlay) { renderHero(D.home.indexOf(state.heroKey) < 0 ? 0 : D.home.indexOf(state.heroKey)); }
       if (showMenu && state.running && (!state.overlay || state.overlay === 'launch')) {
@@ -989,12 +991,26 @@
   // LB / RB move between these; Ayarlar is under the profile button (top right)
   var TABS = ['home', 'games', 'apps', 'store'];
 
+  // Round 13b: one dot under the tabs that slides to the current tab
+  function moveTabDot(name) {
+    var tabs = $('.tabs');
+    var tab = $('.tab[data-tab="' + name + '"]');
+    if (!tabs) { return; }
+    var dot = $('.tab-dot');
+    if (!dot) { dot = document.createElement('i'); dot.className = 'tab-dot'; tabs.appendChild(dot); }
+    if (!tab) { dot.style.opacity = '0'; return; }
+    dot.style.opacity = '1';
+    dot.style.left = (tab.offsetLeft + tab.offsetWidth / 2 - 3.5) + 'px';
+    dot.style.top = (tab.offsetTop + tab.offsetHeight - 25) + 'px';
+  }
+
   function showScreen(name) {
     if (state.screen === name && $('#screen-' + name).classList.contains('active')) { return; }
     state.screen = name;
     stage.dataset.screen = name;
     $$('.screen').forEach(function (s) { s.classList.toggle('active', s.id === 'screen-' + name); });
     $('.avatar').classList.toggle('active', name === 'settings');
+    moveTabDot(name);
     $$('.tab').forEach(function (t) {
       var on = t.dataset.tab === name;
       t.classList.toggle('active', on);
@@ -1488,6 +1504,8 @@
 
   function press(button, from) {
     if (window.KOSAudio) { KOSAudio.wake(); }
+    // Round 13b: the first press after the idle dim only wakes the screen
+    if (idleWake()) { return; }
     if (button === 'a' || button === 'b') { trace('press ' + button + ' from ' + (from || 'pad')); }
     if (button === 'a') {
       if (state.overlay === 'launch') {
@@ -1522,8 +1540,48 @@
     // While the controller is in use, those copies are ignored, otherwise
     // one press moves two steps.
     if (padBusy()) { if (b === 'a') { trace('key Enter ignored (controller in use)'); } return; }
+    if (b === 'b' && !e.repeat) { holdB(true); }
     press(b, 'keyboard');
   });
+  document.addEventListener('keyup', function (e) {
+    if (e.code === 'Escape' || e.code === 'Backspace') { holdB(false); }
+  });
+
+  // Round 13b: hold B (0.7 s) anywhere = back to Ana Sayfa (same as Yeni)
+  var bHeld = false;
+  var bTimer = null;
+  function holdB(down) {
+    bHeld = down;
+    clearTimeout(bTimer);
+    if (!down) { return; }
+    bTimer = setTimeout(function () {
+      if (!bHeld) { return; }
+      if (state.overlay && state.overlay !== 'launch') { closeOverlay(); }
+      if (state.screen !== 'home') { showScreen('home'); focusFirstIn('home'); sfx('tab'); }
+    }, 700);
+  }
+
+  // Round 13b: idle dim. After 5 minutes without a press on K.OS Home the
+  // screen dims and only the K. logo breathes; the first press only wakes it.
+  var idleOn = false;
+  var idleTimer = null;
+  function idleArm() {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(function () {
+      if (state.running || state.overlay) { idleArm(); return; }
+      idleOn = true;
+      stage.classList.add('idle');
+    }, 5 * 60 * 1000);
+  }
+  function idleWake() {
+    idleArm();
+    if (!idleOn) { return false; }
+    idleOn = false;
+    stage.classList.remove('idle');
+    return true;
+  }
+  document.addEventListener('pointermove', function () { if (idleOn) { idleWake(); } else { idleArm(); } });
+  idleArm();
 
   /* Mouse support, handy on a PC while building. */
   stage.addEventListener('click', function (e) {
@@ -1704,6 +1762,7 @@
     if (link.down[k] === down) { return; }
     link.down[k] = down;
     lastPadUse = performance.now();
+    if (k === 'b') { holdB(down); }
     if (down) { document.dispatchEvent(new Event('kos-padpress')); }
     if (k === 'up' || k === 'down' || k === 'left' || k === 'right') {
       if (down) {

@@ -1,6 +1,7 @@
 // K.OS Home (Yeni) color profiles. One choice for Home and the Quick Menu,
 // saved in the page storage as kos.yeni.profile. The colors live in yeni.css
 // ([data-profile="..."]). The K. dot stays logo red in every profile.
+// Grafit is the default since round 13b (matches the logo and the black case).
 
 export type Profile = "mavi" | "kirmizi" | "grafit";
 
@@ -14,10 +15,10 @@ const KEY = "kos.yeni.profile";
 
 export function readProfile(): Profile {
   try {
-    const value = JSON.parse(localStorage.getItem(KEY) || '"mavi"');
-    return PROFILES.some((item) => item.id === value) ? value : "mavi";
+    const value = JSON.parse(localStorage.getItem(KEY) || '"grafit"');
+    return PROFILES.some((item) => item.id === value) ? value : "grafit";
   } catch {
-    return "mavi";
+    return "grafit";
   }
 }
 

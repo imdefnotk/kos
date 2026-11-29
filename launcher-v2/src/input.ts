@@ -83,6 +83,29 @@ export function watchPresses(watcher: (button: PadButton) => void) {
   pressWatchers.add(watcher);
   return () => pressWatchers.delete(watcher);
 }
+// Holding a button (round 13b): watchHold(button, ms, cb) calls cb once when
+// the button has been held that long. isHeld(button) says if it is down now.
+type HoldWatcher = { button: PadButton; ms: number; cb: () => void };
+const holdWatchers = new Set<HoldWatcher>();
+export function watchHold(button: PadButton, ms: number, cb: () => void) {
+  const watcher = { button, ms, cb };
+  holdWatchers.add(watcher);
+  return () => holdWatchers.delete(watcher);
+}
+let heldNow: () => Iterable<PadButton> = () => [];
+export function isHeld(button: PadButton) {
+  for (const value of heldNow()) if (value === button) return true;
+  return false;
+}
+// A gate can swallow a press after the watchers saw it (round 13b: the first
+// press after the idle dim only wakes the screen)
+let inputGate: ((button: PadButton) => boolean) | null = null;
+export function setInputGate(gate: (button: PadButton) => boolean) {
+  inputGate = gate;
+  return () => {
+    if (inputGate === gate) inputGate = null;
+  };
+}
 const listeners = new Set<(action: InputAction) => void>();
 const linkListeners = new Set<(linked: boolean, count: number) => void>();
 let stopInput: (() => void) | undefined;
@@ -117,7 +140,11 @@ function startInput() {
   let externalLinked = false;
   let frame = 0;
   let browserCount = 0;
-  const held = new Map<string, { button: PadButton; next: number; since: number }>();
+  const held = new Map<
+    string,
+    { button: PadButton; next: number; since: number; fired: Set<HoldWatcher> }
+  >();
+  heldNow = () => [...held.values()].map((value) => value.button);
   const keyboardHeld = new Map<string, PadButton>();
   const updateLink = (linked: boolean, count: number) => {
     if (linkState.linked === linked && linkState.count === count) return;
@@ -135,8 +162,13 @@ function startInput() {
       return;
     }
     if (held.has(key)) return;
-    held.set(key, { button, next: now + REPEAT_FIRST_MS, since: now });
+    held.set(key, { button, next: now + REPEAT_FIRST_MS, since: now, fired: new Set() });
     for (const watcher of pressWatchers) watcher(button);
+    if (inputGate?.(button)) {
+      // swallowed: no repeats and no hold for this press either
+      held.set(key, { button, next: Infinity, since: Infinity, fired: new Set() });
+      return;
+    }
     emit(button);
   };
   const keydown = (event: KeyboardEvent) => {
@@ -220,6 +252,12 @@ function startInput() {
       if (directions.has(value.button) && now >= value.next) {
         value.next = now + repeatGap(now - value.since);
         emit(value.button);
+      }
+      for (const watcher of holdWatchers) {
+        if (watcher.button === value.button && value.since !== Infinity && now - value.since >= watcher.ms && !value.fired.has(watcher)) {
+          value.fired.add(watcher);
+          watcher.cb();
+        }
       }
     }
     frame = requestAnimationFrame(poll);

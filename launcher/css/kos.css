@@ -551,3 +551,24 @@ html.kos-nocursor, html.kos-nocursor * { cursor: none !important; }
 /* A press you can see: a short dip while the button acts */
 @keyframes k-press { 0%, 100% { scale: 1; } 35% { scale: 0.95; } }
 .k-press { animation: k-press 170ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+
+/* ---------- Round 13b ---------- */
+/* One dot slides under the current tab (the per-tab dot is hidden) */
+.tabs { position: relative; }
+.tab.active::after { background: transparent; box-shadow: none; }
+.tab-dot {
+  position: absolute; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 10px 1px rgba(var(--accent-rgb), 0.55);
+  pointer-events: none;
+  transition: left 260ms cubic-bezier(0.2, 0.7, 0.2, 1), opacity 200ms ease;
+}
+.tab { transition: transform 260ms cubic-bezier(0.2, 0.7, 0.2, 1), color 200ms ease, background 170ms ease, box-shadow 170ms ease; }
+/* The moving background rests while a game runs */
+.stage.game-running .waves, .stage.game-running .orb { animation-play-state: paused; }
+/* Idle dim: everything fades except the background and the K. logo */
+.stage > * { transition: opacity 1.2s ease; }
+.stage.idle > *:not(.bg):not(.topbar) { opacity: 0; }
+.stage.idle .topbar .tabs, .stage.idle .topbar > *:not(.topbar-left) { opacity: 0; transition: opacity 1.2s ease; }
+.stage.idle .logo-dot { animation: kos-idle-breathe 3.2s ease-in-out infinite; }
+@keyframes kos-idle-breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.stage.idle .waves { opacity: 0.4; }

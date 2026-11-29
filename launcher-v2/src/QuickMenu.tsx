@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as actions from "./actions";
 import { loadQuick, type LiveQuick } from "./live";
-import { subscribeInput, type InputAction } from "./input";
+import { subscribeInput, isHeld, type InputAction } from "./input";
 import { bump, pressed } from "./navigation";
 import { playSound } from "./sound";
 import { readProfile } from "./profile";
@@ -24,7 +24,8 @@ type Item = {
   detail?: string;
   on?: boolean;
   slider?: number; // volume 0 to 100
-  confirm?: boolean; // needs a second A
+  confirm?: boolean; // A must be held (round 13b; was: press A twice)
+  icon?: IconName;
   run?: () => void;
 };
 
@@ -38,6 +39,23 @@ const CONTROLS: { id: Control; label: string; icon: IconName }[] = [
   { id: "downloads", label: "İndirmeler", icon: "download" },
   { id: "power", label: "Güç", icon: "power" },
 ];
+
+// Round 13b: an icon for each sound output, by its name
+function outputIcon(name: string): IconName {
+  if (/bluetooth|airpods|buds/i.test(name)) return "bluetooth";
+  if (/kulakl|headphone|headset|usb/i.test(name)) return "headphones";
+  if (/hdmi|displayport|tv|monitor|ekran|asus|lg|samsung/i.test(name)) return "screen";
+  return "volume";
+}
+
+// Round 13b: "Bu oturum: 1 sa 12 dk" on the now-playing card
+function sessionLine(session: { appid: number; since: number } | null, appid: number, now: Date) {
+  if (!session || session.appid !== appid) return "";
+  const minutes = Math.floor((now.getTime() - session.since) / 60000);
+  if (minutes < 1) return "Bu oturum: az önce başladı";
+  const h = Math.floor(minutes / 60);
+  return `Bu oturum: ${h ? `${h} sa ` : ""}${minutes % 60} dk`;
+}
 
 const shell = () => window.kos;
 // The close sound plays once, at the press (B) or when the shell hides the menu
@@ -64,6 +82,17 @@ export default function QuickMenu() {
   // the value on screen (the console may not report the new one yet), so the
   // bar never jumps back
   const volumeAt = useRef(0);
+  // Round 13b: when this game was first seen running (the menu refreshes
+  // every 6 s even while hidden, so this is close to when it started)
+  const [session, setSession] = useState<{ appid: number; since: number } | null>(null);
+  useEffect(() => {
+    const appid = q?.game?.appid ?? 0;
+    if (!appid) {
+      if (q && session) setSession(null);
+      return;
+    }
+    if (session?.appid !== appid) setSession({ appid, since: Date.now() });
+  }, [q?.game?.appid]);
   const lastA = useRef(0);
   const refresh = async () => {
     const result = await loadQuick();
@@ -134,6 +163,7 @@ export default function QuickMenu() {
               id: `out-${output.id}`,
               label: output.name,
               on: output.active,
+              icon: outputIcon(output.name),
               run: async () => {
                 const result = await actions.setOutput(output.id);
                 say(result.ok ? T.outputChanged(output.name) : T.outputFailed, !result.ok);
@@ -189,8 +219,8 @@ export default function QuickMenu() {
           items: (["sleep", "restart", "off", "windows"] as const).map((kind) => ({
             id: `power-${kind}`,
             label: { sleep: "Uyku", restart: "Yeniden Başlat", off: "Kapat", windows: "Windows'a Geç" }[kind],
-            detail: armed === `power-${kind}` ? "Onaylamak için tekrar A" : undefined,
-            confirm: true, // mid-game, every power action asks twice
+            detail: armed === `power-${kind}` ? "Basılı tut..." : "A'yı basılı tut",
+            confirm: true, // mid-game, every power action needs A held for 0.8 s
             run: async () => {
               say(T.power[kind]);
               if (kind === "sleep") close();
@@ -315,9 +345,22 @@ export default function QuickMenu() {
             setZone("panel");
           }
         } else if (item?.run) {
-          if (item.confirm && s.armed !== item.id) {
+          // Round 13b: Güç actions run when A is HELD for 0.8 s (a ring fills),
+          // so a quick or accidental press never turns the console off
+          if (item.confirm) {
+            if (s.armed === item.id) return;
+            setMessage("");
             setArmed(item.id);
             playSound("select");
+            const id = item.id;
+            window.setTimeout(() => {
+              if (live.current.armed !== id || !live.current.open) return;
+              setArmed("");
+              if (isHeld("A") || isHeld("MENU")) {
+                playSound("select");
+                item.run?.();
+              } else say("Onaylamak için A'yı basılı tut.");
+            }, 800);
             return;
           }
           setArmed("");
@@ -394,6 +437,9 @@ export default function QuickMenu() {
               <div>
                 <div className="qm-label">{game ? "ŞU AN OYNANIYOR" : webapp ? "ŞU AN AÇIK" : "K.OS"}</div>
                 <h2>{game ? game.name : webapp ? webapp.name : "Açık bir şey yok"}</h2>
+                {game && sessionLine(session, game.appid, time) && (
+                  <div className="qm-session">{sessionLine(session, game.appid, time)}</div>
+                )}
               </div>
               <div className="qm-now-buttons">
                 {nowButtons.map((button, index) => (
@@ -431,6 +477,7 @@ export default function QuickMenu() {
                   className={`qm-item ${zone === "panel" && panelIndex === index ? "is-active" : ""} ${armed === item.id ? "is-armed" : ""}`}
                 >
                   <span>
+                    {item.icon && <Icon name={item.icon} className="qm-item-icon" />}
                     {item.label}
                     {item.detail && <small>{item.detail}</small>}
                   </span>
@@ -450,7 +497,8 @@ export default function QuickMenu() {
                 className={`qm-control ${control === item.id ? "is-current" : ""} ${zone === "bar" && control === item.id ? "is-active" : ""}`}
               >
                 <Icon name={item.id === "mic" && q?.mic?.muted ? "micOff" : item.icon} />
-                {control === item.id && <b>{item.label}</b>}
+                {/* always there, folded when not chosen, so the pill grows smoothly (round 13b) */}
+                <b aria-hidden={control !== item.id}>{item.label}</b>
               </span>
             ))}
           </nav>

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { games as sampleGames, apps as sampleApps, quickMenuData, systemSample, type Game } from "./data";
 import * as actions from "./actions";
 import { useNavigation, rememberFocus, rememberedFocus, bump } from "./navigation";
+import { watchHold, watchPresses, setInputGate } from "./input";
 import { playSound, setSoundsOn, soundsOn } from "./sound";
 import { loadLibrary, loadQuick, loadRunning, signalReady, type LiveLibrary, type LiveQuick } from "./live";
 import { T } from "./strings";
@@ -37,6 +38,53 @@ const sorts = [
   { id: "time", label: "Oyun süresine göre" },
 ];
 const HOME_VISIBLE = 7;
+
+// Round 13b: the line under a game's title says something true about it
+// instead of the same slogan for every game
+function shotAge(taken: number) {
+  const minutes = Math.floor((Date.now() / 1000 - taken) / 60);
+  if (minutes < 1) return "az önce";
+  if (minutes < 60) return `${minutes} dk önce`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} sa önce`;
+  return new Date(taken * 1000).toLocaleDateString("tr-TR", { day: "numeric", month: "long" });
+}
+
+function lastPlayedLine(lastPlayed: number) {
+  if (!lastPlayed) return "Yüklü ve oynamaya hazır.";
+  const then = new Date(lastPlayed * 1000);
+  const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((startOf(new Date()) - startOf(then)) / 86400000);
+  if (days <= 0) return "Son oynama: bugün.";
+  if (days === 1) return "Son oynama: dün.";
+  if (days < 7) return `Son oynama: ${days} gün önce.`;
+  return `Son oynama: ${then.toLocaleDateString("tr-TR", { day: "numeric", month: "long" })}.`;
+}
+
+// Round 13b: the game's own logo picture (from Steam) as the title when there
+// is one; the text title stays for screen readers and when there is no logo
+function HeroTitle({ name, logo }: { name: string; logo: string }) {
+  const [failed, setFailed] = useState("");
+  const [loaded, setLoaded] = useState("");
+  const showLogo = !!logo && failed !== logo;
+  return (
+    <h1
+      className={`k-title ${name.length > 13 ? "is-long" : ""} ${showLogo && loaded === logo ? "has-logo" : ""}`}
+    >
+      <span className="k-title-text">{name}</span>
+      {showLogo && (
+        <img
+          className="k-title-logo"
+          src={logo}
+          alt=""
+          decoding="async"
+          onLoad={() => setLoaded(logo)}
+          onError={() => setFailed(logo)}
+        />
+      )}
+    </h1>
+  );
+}
 
 export default function App() {
   const [mode] = useState(() => new URLSearchParams(window.location.search).get("state"));
@@ -334,6 +382,12 @@ export default function App() {
     scope,
     `${homeIndex}:${sort}:${page}:${category}`,
     (action, id) => {
+      // Round 13b: the full-screen screenshot closes with any button
+      if (shotOpen) {
+        setShotOpen(false);
+        playSound("back");
+        return true;
+      }
       if (loading) {
         if (action === "B") {
           setLoading(false);
@@ -420,12 +474,91 @@ export default function App() {
     (linked, count) => {
       setControllerLink((previous) => {
         if (previous.linked === linked && previous.count === count) return previous;
-        if (previous.linked && linked && count !== previous.count)
-          notify(count > previous.count ? T.padConnected : T.padLost, "notice");
+        // Round 13b: say which controller it is (1., 2. ...), also for the first one
+        if (linked && (!previous.linked || count > previous.count))
+          notify(`${Math.max(1, count)}. kumanda bağlandı.`, "notice");
+        else if (previous.linked && (!linked || count < previous.count)) notify(T.padLost, "notice");
         return { linked, count };
       });
     },
   );
+
+  // Round 13b: "Son kare" (newest screenshot), checked every 15 s
+  const [shotTaken, setShotTaken] = useState(0);
+  const [shotOpen, setShotOpen] = useState(false);
+  useEffect(() => {
+    if (!live) return;
+    const check = () => actions.latestShot().then(setShotTaken);
+    check();
+    const timer = window.setInterval(check, 15000);
+    return () => window.clearInterval(timer);
+  }, [live]);
+
+  // Round 13b: controller battery warnings, once at 15 percent and once at 5
+  const batteryWarned = useRef(100);
+  useEffect(() => {
+    if (battery === null) return;
+    if (battery > 20) batteryWarned.current = 100;
+    else if (battery <= 5 && batteryWarned.current > 5) {
+      batteryWarned.current = 5;
+      notify(`Kumanda pili çok azaldı (%${battery}). Şarja tak.`, "error");
+    } else if (battery <= 15 && batteryWarned.current > 15) {
+      batteryWarned.current = 15;
+      notify(`Kumanda pili azaldı (%${battery}).`, "notice");
+    }
+  }, [battery]);
+
+  // Round 13b: hold B (0.7 s) anywhere = back to Ana Ekran
+  const goHomeRef = useRef(() => {});
+  goHomeRef.current = () => {
+    if (screen === "home" && !dialog) return;
+    setDialog(null);
+    chooseSection("home");
+    rememberFocus("home", `tile-${homeIndex}`);
+  };
+  useEffect(() => {
+    const stop = watchHold("B", 700, () => goHomeRef.current());
+    return () => {
+      stop();
+    };
+  }, []);
+
+  // Round 13b: idle dim. After 5 minutes on Home with no button pressed the
+  // screen dims and only the K. dot breathes. The first press only wakes it.
+  const [idle, setIdle] = useState(false);
+  const idleRef = useRef(false);
+  useEffect(() => {
+    let timer = 0;
+    const arm = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        idleRef.current = true;
+        setIdle(true);
+      }, 5 * 60 * 1000);
+    };
+    arm();
+    const stopWatch = watchPresses(arm);
+    const stopGate = setInputGate(() => {
+      if (!idleRef.current) return false;
+      idleRef.current = false;
+      setIdle(false);
+      return true;
+    });
+    const wake = () => {
+      arm();
+      if (idleRef.current) {
+        idleRef.current = false;
+        setIdle(false);
+      }
+    };
+    window.addEventListener("pointermove", wake);
+    return () => {
+      window.clearTimeout(timer);
+      stopWatch();
+      stopGate();
+      window.removeEventListener("pointermove", wake);
+    };
+  }, []);
 
   const heroMeta =
     selected.type === "game"
@@ -464,7 +597,20 @@ export default function App() {
           : "Seç";
   const backgroundSources = library.map((game) => game.art.hero);
   return (
-    <main className={`kos-shell screen-${screen}`} data-profile={profile}>
+    <main className={`kos-shell screen-${screen} ${idle ? "is-idle" : ""}`} data-profile={profile}>
+      {shotOpen && shotTaken > 0 && (
+        <div className="k-shot-view" role="dialog" aria-label="Son kare">
+          <img src={`/api/screenshot/latest.png?t=${shotTaken}`} alt="Son ekran görüntüsü" />
+          <span>
+            <b className="pad-key">B</b>Kapat
+          </span>
+        </div>
+      )}
+      {idle && (
+        <div className="k-idle" aria-hidden="true">
+          <Logo />
+        </div>
+      )}
       <div className="world" aria-hidden="true" data-art={heroGame && screen !== "settings" ? "on" : "none"}>
         {library.map((game, index) =>
           !artStack.includes(game.appid) ? null : (
@@ -600,9 +746,8 @@ export default function App() {
                   key={heroKey}
                 >
                   <div className="k-eyebrow">
-                    <span
-                      className={`k-eyebrow-dot ${selected.type === "game" && selected.resume ? "is-live" : ""}`}
-                    />
+                    {/* Round 13b: the dot only shows when the game is running */}
+                    {selected.type === "game" && selected.resume && <span className="k-eyebrow-dot is-live" />}
                     {selected.type === "game"
                       ? selected.resume
                         ? "ŞU AN AÇIK"
@@ -613,11 +758,10 @@ export default function App() {
                         ? "SİSTEM"
                         : "UYGULAMA"}
                   </div>
-                  <h1
-                    className={`k-title ${(selected.type === "game" ? selected.game.name : selected.app.name).length > 13 ? "is-long" : ""}`}
-                  >
-                    {selected.type === "game" ? selected.game.name : selected.app.name}
-                  </h1>
+                  <HeroTitle
+                    name={selected.type === "game" ? selected.game.name : selected.app.name}
+                    logo={selected.type === "game" ? selected.game.art.logo : ""}
+                  />
                   <div className="k-meta">
                     {heroMeta.map((part, index) => (
                       <span key={part}>
@@ -630,7 +774,7 @@ export default function App() {
                     {selected.type === "game"
                       ? selected.resume
                         ? T.heroResume
-                        : T.heroNew
+                        : lastPlayedLine(selected.game.lastPlayed)
                       : selected.app.description}
                   </p>
                   <div className="k-actions">
@@ -722,6 +866,10 @@ export default function App() {
                           onClick={() => activateApp(item.app)}
                         >
                           <AppMark kind={item.app.kind} mark={item.app.mark} />
+                          {/* Round 13b: the chosen app shows its name above it */}
+                          <span className="k-dock-label" aria-hidden="true">
+                            {item.app.name}
+                          </span>
                         </FocusButton>
                       ),
                     )}
@@ -758,20 +906,23 @@ export default function App() {
                     {online ? (live ? quick?.net?.wifi || "İnternet" : quickMenuData.net.wifi) : "Çevrimdışı"}
                     <span>{online ? "Çevrimiçi" : "Oyunların hazır"}</span>
                   </FocusButton>
-                  {/* Son kare is not connected yet: developer mode only (round 13a) */}
-                  {(!live || DEV) && (
+                  {/* Round 13b: Son kare shows the newest screenshot; A opens it */}
                   <FocusButton
                     id="pill-capture"
                     className="k-pill"
                     up={`tile-${homeIndex}`}
-                    data-sound="none"
-                    onClick={() => notify(T.notWired, "error")}
+                    onClick={() =>
+                      shotTaken ? setShotOpen(true) : notify("Henüz ekran görüntüsü yok. Hızlı Menü'den alabilirsin.", "notice")
+                    }
                   >
-                    <Icon name="capture" />
+                    {shotTaken ? (
+                      <img className="k-pill-thumb" src={`/api/screenshot/latest.png?t=${shotTaken}`} alt="" />
+                    ) : (
+                      <Icon name="capture" />
+                    )}
                     Son kare
-                    <span>Henüz yok</span>
+                    <span>{shotTaken ? shotAge(shotTaken) : "Henüz yok"}</span>
                   </FocusButton>
-                  )}
                 </section>
               </>
             )}

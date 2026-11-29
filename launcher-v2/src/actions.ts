@@ -117,3 +117,34 @@ export function soundChange(change: Record<string, string>) {
 export function closeWebapp(id: string) {
   return post("/api/webapp/close", { id });
 }
+
+// Round 13b: "Tanı raporu" runs kos-diag (can take up to a minute or two)
+export async function diag(): Promise<{ ok: boolean; copied: boolean }> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 130000);
+  try {
+    const response = await fetch("/api/diag", {
+      method: "POST",
+      headers: { "X-KOS": "1" },
+      cache: "no-store",
+      signal: ctrl.signal,
+    });
+    const data = await response.json().catch(() => ({}));
+    return { ok: !!data.ok, copied: !!data.copied };
+  } catch {
+    return { ok: false, copied: false };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Round 13b: when the newest screenshot was taken (unix seconds, 0 = none)
+export async function latestShot(): Promise<number> {
+  try {
+    const response = await fetch("/api/screenshot/latest", { cache: "no-store" });
+    const data = await response.json();
+    return Number(data.taken) || 0;
+  } catch {
+    return 0;
+  }
+}

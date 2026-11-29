@@ -35,6 +35,8 @@ type Props = {
   profile: Profile;
   onProfile: (profile: Profile) => void;
 };
+let diagBusy = false;
+
 export function SettingsView({
   category,
   onCategory,
@@ -409,6 +411,27 @@ export function SettingsView({
                 }
               >
                 <span>Yazı tipi lisansları</span>
+                <Icon name="chevron" />
+              </FocusButton>
+              {/* Round 13b: diagnosis report for support (runs kos-diag) */}
+              <FocusButton
+                id="setting-about-diag"
+                className="settings-action-row"
+                left="category-about"
+                data-once
+                onClick={async () => {
+                  if (!live) return notify(T.notWired, "error");
+                  if (diagBusy) return notify("Tanı raporu zaten hazırlanıyor.", "notice");
+                  diagBusy = true;
+                  notify("Tanı raporu hazırlanıyor. Bu bir dakika sürebilir.", "notice");
+                  const result = await actions.diag();
+                  diagBusy = false;
+                  if (!result.ok) notify("Tanı raporu hazırlanamadı.", "error");
+                  else if (result.copied) notify("Tanı raporu hazır. Windows'ta KOS-diag klasöründe.");
+                  else notify("Tanı raporu hazır (K.OS'ta kos-diag.txt). Windows'a kopyalanamadı.", "notice");
+                }}
+              >
+                <span>Tanı raporu oluştur</span>
                 <Icon name="chevron" />
               </FocusButton>
             </>
