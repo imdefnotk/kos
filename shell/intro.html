@@ -37,9 +37,19 @@
   if (!wait) {
     start();
   } else {
-    var go = function () { setTimeout(start, wait); };
+    // Two things must be true before the video starts: K.OS Home is on screen
+    // (focus + "wait" ms), and enough of the video is decoded to play without
+    // skipping. The intro is native 4K; without the second check its first
+    // second (the opening glitch) was skipped (29 Nov test video).
+    v.preload = 'auto';
+    var onScreen = false;
+    var buffered = false;
+    var tryStart = function () { if (onScreen && buffered) { start(); } };
+    v.addEventListener('canplaythrough', function () { buffered = true; tryStart(); }, { once: true });
+    v.load();
+    var go = function () { setTimeout(function () { onScreen = true; tryStart(); }, wait); };
     if (document.hasFocus()) { go(); } else { window.addEventListener('focus', go, { once: true }); }
-    setTimeout(start, 4000);
+    setTimeout(start, 5000);  // never wait longer than this
   }
   // Skip with Enter, Escape or Space, or any controller button (after the first second)
   document.addEventListener('keydown', function (ev) {
