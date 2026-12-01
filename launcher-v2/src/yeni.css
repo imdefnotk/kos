@@ -623,7 +623,7 @@
 .k-dock { gap: 2rem; }
 .k-dock-app,
 .k-dock-app.is-selected { width: 5.9rem; height: 5.9rem; margin-top: 0; border-radius: 1.7rem; }
-.k-dock-app.is-selected { scale: 1.373; translate: 0 -1.6rem; }
+.k-dock-app.is-selected { scale: 1.373; } /* lift: see round 15c (-1rem) */
 .k-dock-app.is-selected:focus { outline-width: 0.146rem; outline-offset: 0.22rem; }
 .k-dock-app.is-selected .app-mark { font-size: 2.7rem; }
 .k-dock-app.is-selected .app-mark .icon { width: 2.6rem; height: 2.6rem; }
@@ -767,6 +767,8 @@
 .k-dock-app:first-of-type .k-dock-label { left: 0; translate: 0 0; }
 .k-dock-app:last-of-type .k-dock-label { left: auto; right: 0; translate: 0 0; }
 .k-dock-app:only-of-type .k-dock-label { left: 50%; right: auto; translate: -50% 0; }
+/* Round 15c: the name sits a little closer to its icon, so it never crowds the liquid top edge */
+.k-dock-label { bottom: calc(100% + 0.3rem); }
 
 /* Eyebrow: bigger, and no dot unless the game is running */
 .k-eyebrow { font-size: 1.5rem; text-transform: uppercase; }
@@ -1007,11 +1009,26 @@
   overflow: visible;
   pointer-events: none;
 }
+/* Round 15c: depth instead of a flat slab: a little lighter at the top,
+   denser at the bottom, and an edge lit from above that fades downward */
 .k-dock-shape path {
-  fill: color-mix(in srgb, var(--k-panel) 84%, transparent);
-  stroke: var(--k-line);
+  fill: url(#k-dock-fill);
+  stroke: url(#k-dock-edge);
   stroke-width: 0.1;
-  transition: d var(--k-glide) var(--k-ease);
+}
+.k-dock-fill-top { stop-color: color-mix(in srgb, var(--k-panel-2) 86%, transparent); }
+.k-dock-fill-bottom { stop-color: color-mix(in srgb, var(--k-panel) 92%, transparent); }
+.k-dock-edge-top { stop-color: color-mix(in srgb, var(--k-text) 26%, transparent); }
+.k-dock-edge-bottom { stop-color: color-mix(in srgb, var(--k-text) 6%, transparent); }
+/* the apps making room move on the same curve as the chosen one grows */
+.k-dock-app {
+  transition:
+    outline-color var(--k-move) var(--k-ease),
+    box-shadow var(--k-move) var(--k-ease),
+    scale 280ms var(--k-ease),
+    translate 280ms var(--k-ease),
+    opacity var(--k-move) var(--k-ease),
+    background-color var(--k-move) var(--k-ease);
 }
 .k-dock-app { transform-origin: 50% 100%; }
 .k-dock-app.is-selected { translate: 0 -1rem; }
@@ -1024,9 +1041,10 @@
   /* centre of the first app: padding 2.4rem + half an app 2.95rem */
   margin-left: calc(5.35rem - 4.85rem);
   translate: calc(var(--i, 0) * 7.9rem) 0; /* one app 5.9rem + gap 2rem */
-  border-radius: 2.6rem;
-  background: rgba(255, 255, 255, 0.06);
-  box-shadow: inset 0 0 0 0.1rem rgba(255, 255, 255, 0.06);
+  border-radius: 50%;
+  /* round 15c: a soft pool of light in the profile's color, not a box */
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--k-accent) 26%, transparent), transparent);
+  scale: 1.5 1.2;
   opacity: 0;
   z-index: -1;
   pointer-events: none;
@@ -1139,10 +1157,9 @@
   border-radius: 0;
   background: var(--k-red);
 }
-[data-profile="sade"] .k-dock-plate { border-radius: 0.4rem; }
 
 @media (prefers-reduced-motion: reduce) {
-  .k-plate, .k-dock-plate, .k-dock-shape path, .qm-sheet { transition: none; }
+  .k-plate, .k-dock-plate, .k-dock-app, .qm-sheet { transition: none; }
   .k-launching-art > .art, .app-world .k-monogram,
   .kos-shell.k-return .world, .kos-shell.k-return .topbar, .kos-shell.k-return .k-hero > *,
   .kos-shell.k-return .k-rail, .kos-shell.k-return .k-status,

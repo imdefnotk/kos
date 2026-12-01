@@ -11,7 +11,8 @@ import { DevOverlay } from "./DevOverlay";
 import { readProfile, saveProfile, type Profile } from "./profile";
 import { BluetoothPanel, WifiPanel, dialogBack } from "./connect";
 import { APP_SWATCH, NEUTRAL, paletteVars, swatchOf } from "./palette";
-import { DOCK, dockPath, dockWidth } from "./dock";
+import { DOCK, neighbour } from "./dock";
+import { DockShape } from "./DockShape";
 import {
   AppMark,
   Art,
@@ -227,11 +228,22 @@ export default function App() {
   // Round 15b: the chosen app's name, measured (rem, grown), so the dock's
   // hill is wide enough to hold it
   const [dockLabel, setDockLabel] = useState(0);
+  // Round 15c: the apps around the chosen one make room (src/dock.ts neighbour)
+  const dockRoom = (itemIndex: number): CSSProperties | undefined => {
+    if (homeIndex < homeGames.length) return undefined;
+    const room = neighbour(itemIndex - homeIndex);
+    return room ? { scale: String(room.scale), translate: `${room.push}rem 0` } : undefined;
+  };
+  const [fontsReady, setFontsReady] = useState(0);
+  useEffect(() => {
+    // the names get wider once Inter has loaded: measure again then
+    document.fonts?.ready.then(() => setFontsReady((n) => n + 1));
+  }, []);
   useLayoutEffect(() => {
     const label = document.querySelector<HTMLElement>(".k-dock-app.is-selected .k-dock-label");
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 1;
     setDockLabel(label ? (label.offsetWidth / rem) * DOCK.grown : 0);
-  }, [homeIndex, apps.length]);
+  }, [homeIndex, apps.length, fontsReady]);
   // Round 15, Sahne: the colors follow the game picture on screen (or the
   // chosen app). Picked after the picture settles, so quick presses through
   // the rail never flicker the colors.
@@ -1015,25 +1027,12 @@ export default function App() {
                     role="group"
                     aria-label="Uygulamalar"
                   >
-                    {/* Round 15b: the outline rises around the chosen app and glides with it */}
-                    <svg
-                      className="k-dock-shape"
-                      viewBox={`0 0 ${dockWidth(apps.length)} ${DOCK.height}`}
-                      preserveAspectRatio="none"
-                      aria-hidden="true"
-                    >
-                      <path
-                        style={
-                          {
-                            d: `path("${dockPath(
-                              apps.length,
-                              homeIndex >= homeGames.length ? homeIndex - homeGames.length : -1,
-                              dockLabel,
-                            )}")`,
-                          } as CSSProperties
-                        }
-                      />
-                    </svg>
+                    {/* Round 15c: a liquid outline that rises around the chosen app and travels with it */}
+                    <DockShape
+                      apps={apps.length}
+                      chosen={homeIndex >= homeGames.length ? homeIndex - homeGames.length : -1}
+                      label={dockLabel}
+                    />
                     <span
                       className="k-dock-plate"
                       style={{ "--i": Math.max(0, homeIndex - homeGames.length) } as CSSProperties}
@@ -1045,6 +1044,7 @@ export default function App() {
                           key={item.app.id}
                           id={`tile-${itemIndex}`}
                           className={`k-dock-app k-app-${item.app.kind} ${homeIndex === itemIndex ? "is-selected" : ""}`}
+                          style={dockRoom(itemIndex)}
                           aria-label={item.app.name}
                           up="hero-play"
                           down={lastPill}
