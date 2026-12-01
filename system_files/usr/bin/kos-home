@@ -132,6 +132,13 @@ if [ "${KOS_HOME_ENGINE:-}" != "chrome" ] && [ -x "${ELECTRON}" ] && [ -f "${SHE
         # gamescope test session: gamescope only shows X11 windows
         exec "${ELECTRON}" --ozone-platform=x11 "${SHELL_APP}" "--kos-url=${URL}" ${INTRO}
     fi
+    # Round 14 test switch: with ~/.config/kos-home-x11 K.OS Home runs through
+    # XWayland, so KWin can blur the game behind the Quick Menu. Delete the
+    # file to go back if anything looks wrong.
+    if [ -f "${HOME}/.config/kos-home-x11" ]; then
+        export KOS_BLUR=1
+        exec "${ELECTRON}" --ozone-platform=x11 "${SHELL_APP}" "--kos-url=${URL}" ${INTRO}
+    fi
     exec "${ELECTRON}" --ozone-platform-hint=auto "${SHELL_APP}" "--kos-url=${URL}" ${INTRO}
 fi
 

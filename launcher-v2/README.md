@@ -2,7 +2,8 @@
 
 The second look for K.OS Home, made in Figma Make ("Gaming Console Dashboard")
 and wired to K.OS. Chosen in Ayarlar > Ekran > Arayüz (Klasik or Yeni).
-Klasik stays the default.
+Yeni is the default since round 14; Klasik stays as the backup the shell opens
+when Yeni fails (and as a choice in Ayarlar).
 
 ## How it ships
 
@@ -38,6 +39,14 @@ controller keyboard for the password, `src/connect.tsx`, helper: nmcli),
 Bluetooth search and pairing (helper: bluetoothctl), the A / B swap per game
 (helper: /api/controller). Store installs need nothing: every app ships in the
 image, so the store only opens them.
+- Round 14 (fluid moments): a launch screen until the game takes the screen,
+  Steam's own sounds muted while a game starts (helper `quiet_steam`), a short
+  entrance when coming back from a game, every animation paused while Home is
+  behind a game, a light that glides under the chosen game, a dock bar that
+  grows to hold the chosen app, and a softer Quick Menu entrance.
+- Quick Menu blur (test switch): create `~/.config/kos-home-x11` on the console
+  and restart; K.OS Home then runs through XWayland and KWin blurs the game
+  behind the Quick Menu. Delete the file to go back.
 - Sade profile (round 13c): the flat look of the K.OS Home Lovable concept
   (sharp corners, white focus frame, red marks). Its "crimson" was swapped for
   the logo red, and Yeni's TV-sized text and no-wrap navigation were kept.

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { games as sampleGames, apps as sampleApps, quickMenuData, systemSample, type Game } from "./data";
 import * as actions from "./actions";
 import { useNavigation, rememberFocus, rememberedFocus, bump } from "./navigation";
@@ -128,6 +128,10 @@ export default function App() {
   }, [profile]);
   // K. Core launch rings: a new key restarts the animation
   const [launchKey, setLaunchKey] = useState(0);
+  // Round 14: the game being started. A full launch screen covers Home until
+  // the game takes the screen (K.OS Home loses focus) or B is pressed.
+  const [launching, setLaunching] = useState<Game | null>(null);
+  const refreshNow = useRef(() => {});
   const live = !!liveLib;
   const library = live ? liveLib!.games : liveLib === undefined || mode === "empty" ? [] : sampleGames;
   const running = live
@@ -260,9 +264,12 @@ export default function App() {
     }
     playSound("launch");
     setLaunchKey((key) => key + 1);
-    notify(T.launching(game.name));
+    setLaunching(game);
     const result = await actions.launch(game.appid);
-    if (!result.ok) notify(result.error === "helper" ? T.helperDown : T.launchFailed, "error");
+    if (!result.ok) {
+      setLaunching(null);
+      notify(result.error === "helper" ? T.helperDown : T.launchFailed, "error");
+    }
   };
   const activateApp = async (app: (typeof apps)[number]) => {
     if (app.id === "windows") {
@@ -329,6 +336,10 @@ export default function App() {
       const result = await loadQuick();
       if (!stop && result) setQuick(result);
     };
+    refreshNow.current = () => {
+      runningNow();
+      system();
+    };
     library();
     runningNow();
     system();
@@ -383,6 +394,14 @@ export default function App() {
     scope,
     `${homeIndex}:${sort}:${page}:${category}`,
     (action, id) => {
+      // Round 14: the launch screen only answers B (back to Home) and the Xbox button
+      if (launching && action !== "MENU") {
+        if (action === "B") {
+          setLaunching(null);
+          playSound("back");
+        }
+        return true;
+      }
       // Round 13b: the full-screen screenshot closes with any button
       if (shotOpen) {
         setShotOpen(false);
@@ -531,6 +550,60 @@ export default function App() {
     };
   }, []);
 
+  // Round 14: K.OS Home in front or not. Behind a game every animation rests
+  // (more for the game), the launch screen goes away once the game has the
+  // screen, and coming back from a game plays a short entrance.
+  const [away, setAway] = useState(false);
+  const [returning, setReturning] = useState(false);
+  const leftForGame = useRef(false);
+  const busyRef = useRef(false);
+  busyRef.current = !!(running || launching);
+  // The shell says when the Quick Menu opens: the focus it takes is not a game
+  const menuSeen = useRef(false);
+  useEffect(() => {
+    window.kos?.onMenu?.((what) => {
+      if (what === "show") menuSeen.current = true;
+    });
+  }, []);
+  useEffect(() => {
+    let launchTimer = 0;
+    let returnTimer = 0;
+    const onBlur = () => {
+      setAway(true);
+      leftForGame.current = busyRef.current;
+      // the game (or Steam's window for it) is in front now
+      launchTimer = window.setTimeout(() => {
+        if (!document.hasFocus() && !menuSeen.current) setLaunching(null);
+      }, 600);
+    };
+    const onFocus = () => {
+      setAway(false);
+      window.clearTimeout(launchTimer);
+      refreshNow.current();
+      const fromGame = leftForGame.current && !menuSeen.current;
+      leftForGame.current = false;
+      menuSeen.current = false;
+      if (!fromGame) return;
+      setReturning(true);
+      window.clearTimeout(returnTimer);
+      returnTimer = window.setTimeout(() => setReturning(false), 900);
+    };
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", onFocus);
+      window.clearTimeout(launchTimer);
+      window.clearTimeout(returnTimer);
+    };
+  }, []);
+  // A launch that never takes the screen (Steam stuck, game failed) ends here
+  useEffect(() => {
+    if (!launching) return;
+    const timer = window.setTimeout(() => setLaunching(null), 90000);
+    return () => window.clearTimeout(timer);
+  }, [launching]);
+
   // Round 13b: idle dim. After 5 minutes on Home with no button pressed the
   // screen dims and only the K. dot breathes. The first press only wakes it.
   const [idle, setIdle] = useState(false);
@@ -605,7 +678,28 @@ export default function App() {
           : "Seç";
   const backgroundSources = library.map((game) => game.art.hero);
   return (
-    <main className={`kos-shell screen-${screen} ${idle ? "is-idle" : ""}`} data-profile={profile}>
+    <main
+      className={`kos-shell screen-${screen} ${idle ? "is-idle" : ""} ${away ? "is-away" : ""} ${returning ? "k-return" : ""}`}
+      data-profile={profile}
+    >
+      {launching && (
+        <div className="k-launching" role="status" aria-live="polite">
+          <div className="k-launching-art">
+            <Art src={launching.art.hero} name={launching.name} />
+          </div>
+          <div className="k-launching-body">
+            <span className="k-core-loader" aria-hidden="true">
+              <i />
+            </span>
+            <h2>{launching.name}</h2>
+            <p>{T.launchingNow}</p>
+          </div>
+          <span className="k-launching-hint">
+            <b className="pad-key">B</b>
+            {T.launchingBack}
+          </span>
+        </div>
+      )}
       {shotOpen && shotTaken > 0 && (
         <div className="k-shot-view" role="dialog" aria-label="Son kare">
           <img src={`/api/screenshot/latest.png?t=${shotTaken}`} alt="Son ekran görüntüsü" />
@@ -635,7 +729,10 @@ export default function App() {
           className={`app-world ${!heroGame && screen === "home" ? "is-visible" : ""}`}
           data-kind={selected.type === "app" ? selected.app.kind : ""}
         >
-          <span className="k-monogram">{selected.type === "app" ? selected.app.mark : ""}</span>
+          {/* keyed: a new app's letter fades in instead of switching at once (round 14) */}
+          <span className="k-monogram" key={selected.type === "app" ? selected.app.id : ""}>
+            {selected.type === "app" ? selected.app.mark : ""}
+          </span>
         </div>
       </div>
       <div className="world-vignette" />
@@ -831,6 +928,12 @@ export default function App() {
                 <section className="k-rail" aria-label="Oyunlar ve uygulamalar">
                   {homeItems.some((item) => item.type === "game") && (
                     <div className="k-games">
+                      {/* Round 14: a soft light that glides under the chosen game */}
+                      <span
+                        className={`k-plate ${homeIndex < homeGames.length ? "is-on" : ""}`}
+                        style={{ "--i": Math.min(homeIndex, homeGames.length - 1) } as CSSProperties}
+                        aria-hidden="true"
+                      />
                       {homeItems.map((item, itemIndex) =>
                         item.type !== "game" ? null : (
                           <FocusButton
@@ -857,7 +960,17 @@ export default function App() {
                   {homeItems.some((item) => item.type === "game") && (
                     <span className="k-rail-divider" aria-hidden="true" />
                   )}
-                  <div className="k-dock" role="group" aria-label="Uygulamalar">
+                  <div
+                    className={`k-dock ${homeIndex >= homeGames.length ? "is-active" : ""}`}
+                    role="group"
+                    aria-label="Uygulamalar"
+                  >
+                    {/* Round 14: the bar grows to hold the chosen app; a plate glides under it */}
+                    <span
+                      className="k-dock-plate"
+                      style={{ "--i": Math.max(0, homeIndex - homeGames.length) } as CSSProperties}
+                      aria-hidden="true"
+                    />
                     {homeItems.map((item, itemIndex) =>
                       item.type !== "app" ? null : (
                         <FocusButton

@@ -57,6 +57,9 @@ const DEV = process.env.KOS_DEV === '1';
 // gamescope shows one window at a time and draws the Quick Menu as an overlay
 // on top of the game, so the game never loses focus.
 const GAMESCOPE = process.env.KOS_GAMESCOPE === '1';
+// Round 14 test switch (kos-home, ~/.config/kos-home-x11): X11 windows, so KWin
+// blurs what is behind the Quick Menu
+const BLUR = process.env.KOS_BLUR === '1' && !GAMESCOPE;
 const FOCUS_SOCKET = path.join(process.env.XDG_RUNTIME_DIR || '/tmp', 'kos-focus.sock');
 const INTRO_MAX_MS = 22000; // never wait longer than this for the intro (10 s video + up to 6 s wait + one restart under gamescope)
 
@@ -697,6 +700,19 @@ function createMenuWindow() {
   menuWin.loadURL(HOME_URL + 'menu.html' + (homeIsYeni && !menuYeniFailed ? '' : '?klasik=1'));
 }
 
+// KWin blurs behind an X11 window that has _KDE_NET_WM_BLUR_BEHIND_REGION
+// (x, y, width, height). Set on every show: cheap, and survives a window remap.
+function blurBehind(w) {
+  if (!BLUR || !alive(w)) { return; }
+  const handle = w.getNativeWindowHandle();
+  const xid = handle.length >= 8 ? handle.readBigUInt64LE(0) : BigInt(handle.readUInt32LE(0));
+  const { width, height } = w.getBounds();
+  execFile('xprop', ['-id', '0x' + xid.toString(16), '-f', '_KDE_NET_WM_BLUR_BEHIND_REGION', '32c',
+    '-set', '_KDE_NET_WM_BLUR_BEHIND_REGION', '0, 0, ' + width + ', ' + height], { timeout: 3000 }, (err) => {
+    if (err) { console.log('K.OS blur: xprop failed: ' + err.message); }
+  });
+}
+
 function showMenu() {
   if (!homeLoaded) { return; }
   if (!menuWin) { createMenuWindow(); }
@@ -709,6 +725,8 @@ function showMenu() {
   menuOpen = true;
   menuShownAt = Date.now();
   menuWin.webContents.send('kos-menu-show');
+  // K.OS Home too: losing focus to the Quick Menu is not leaving for a game (round 14)
+  if (alive(win)) { win.webContents.send('kos-menu-show'); }
   if (GAMESCOPE) {
     // Shown as a gamescope overlay at exactly the screen's size, never focused.
     // The focus helper makes it visible. It is never hidden again: gamescope
@@ -721,6 +739,7 @@ function showMenu() {
     menuWin.show();
     if (!menuWin.isFullScreen()) { menuWin.setFullScreen(true); }
     menuWin.focus();
+    blurBehind(menuWin);
   }
   padReset();
   tellInput('menu-open');

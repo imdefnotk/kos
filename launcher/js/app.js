@@ -549,7 +549,7 @@
   var uiTheme = { theme: 'klasik', yeni: false };
   function uiThemeRow() {
     if (!uiTheme.yeni) { return ''; }
-    return '<div class="panel row"><div class="row-text"><b>Arayüz</b><span>Ana ekranın görünümü. Yeni, deneme aşamasında</span></div>' +
+    return '<div class="panel row"><div class="row-text"><b>Arayüz</b><span>Ana ekranın görünümü. Yeni, K.OS'un ana görünümü</span></div>' +
       '<div class="seg" role="group" aria-label="Arayüz">' +
       [['klasik', 'Klasik'], ['yeni', 'Yeni']].map(function (t) {
         return '<button type="button" class="f" data-group="set-pane" data-action="uitheme:' + t[0] + '" aria-pressed="' + (uiTheme.theme === t[0]) + '">' + t[1] + '</button>';

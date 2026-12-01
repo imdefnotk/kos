@@ -15,6 +15,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('kos', {
+  blur: process.env.KOS_BLUR === '1', // the window manager blurs behind the Quick Menu (round 14)
   introDone: () => ipcRenderer.send('kos-intro-done'),
   homeReady: () => ipcRenderer.send('kos-home-ready'),
   menu: (action, arg) => ipcRenderer.send('kos-menu', String(action), arg === undefined ? '' : String(arg)),

@@ -396,7 +396,7 @@ export function SettingsView({
               </div>
               {[
                 ["Sistem sürümü", live ? "K.OS" : systemSample.version],
-                ["Arayüz", "Türkçe, Yeni (deneme)"],
+                ["Arayüz", "Türkçe, Yeni"],
                 ["Bağlantı", live ? (online ? "Çevrimiçi" : "Çevrimdışı") : "Çevrimdışı önizleme"],
               ].map(([label, value]) => (
                 <div key={label} className="settings-info-row">

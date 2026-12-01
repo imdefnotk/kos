@@ -75,8 +75,16 @@ export async function loadLibrary(): Promise<LiveLibrary | null> {
 }
 
 export async function loadRunning(): Promise<{ appid: number; name: string } | null> {
-  const data = await get<{ appid: number | null; name: string }>("/api/running");
-  return data && data.appid ? { appid: data.appid, name: data.name || "" } : null;
+  // alive: the game's process is there right now. The helper keeps appid for
+  // 10 s after a game ends (for the controller layout), but Home must not offer
+  // "Oyuna dön" for a game that is already gone (round 14). While a game is
+  // starting its process comes and goes (Proton setup), so appid alone counts.
+  const data = await get<{ appid: number | null; name: string; alive?: boolean; starting?: boolean }>(
+    "/api/running",
+  );
+  return data && data.appid && (data.alive !== false || data.starting)
+    ? { appid: data.appid, name: data.name || "" }
+    : null;
 }
 
 type HelperQuick = {

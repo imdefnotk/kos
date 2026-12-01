@@ -415,7 +415,7 @@ export default function QuickMenu() {
 
   const battery = q?.batteries[0]?.percent ?? null;
   return (
-    <main className={`qm ${open ? "is-open" : ""}`} aria-hidden={!open}>
+    <main className={`qm ${open ? "is-open" : ""} ${shell()?.blur ? "has-blur" : ""}`} aria-hidden={!open}>
       <div className="qm-shade" />
       <div className="qm-clock">
         <span>{time.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</span>

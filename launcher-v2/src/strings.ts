@@ -17,7 +17,6 @@ export const T = {
   powerText: "Bıraktığın yer burada seni bekleyecek.",
 
   // What happened after a press
-  launching: (name: string) => `${name} açılıyor...`,
   resuming: "Oyuna dönülüyor...",
   launchFailed: "Oyun açılamadı. Tekrar dene.",
   resumeFailed: "Oyuna dönülemedi.",
@@ -59,6 +58,10 @@ export const T = {
   battery: (percent: number) => `Pil %${percent}`,
   storageSoon: "Depolama bilgisi yakında",
   screenshotSoon: "Ekran görüntülerin yakında burada.",
+
+  // Round 14: launch screen
+  launchingNow: "Başlatılıyor...",
+  launchingBack: "Ana Ekran",
 
   // Round 13c: Wi-Fi, Bluetooth, A / B swap
   abNote: "Yalnızca bu oyunda geçerli. K.OS menülerinde A her zaman seçer.",

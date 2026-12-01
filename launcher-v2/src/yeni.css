@@ -951,3 +951,190 @@
 [data-profile="sade"] .k-keyboard-field { border-radius: 0.4rem; }
 [data-profile="sade"] .k-keyboard-row > .is-primary { border-left: 0.3rem solid var(--k-red); }
 @media (prefers-reduced-motion: reduce) { .k-keyboard-field > i { animation: none; } }
+
+/* ================= Round 14: fluid moments =================
+   One glide for things that travel (plates, the dock growing), the same
+   curve as every focus change. */
+:root { --k-glide: 300ms; }
+
+/* --- Game rail: a soft light glides under the chosen game --- */
+.k-games { position: relative; isolation: isolate; }
+.k-plate {
+  position: absolute;
+  left: 0;
+  bottom: -2.4rem;
+  width: 16rem;
+  height: 4.6rem;
+  /* centre of the first tile: padding 1.4rem + half a tile 4.45rem */
+  margin-left: calc(5.85rem - 8rem);
+  translate: calc(var(--i, 0) * 11.3rem) 0; /* one tile 8.9rem + gap 2.4rem */
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--k-accent) 45%, transparent), transparent);
+  opacity: 0;
+  z-index: -1;
+  pointer-events: none;
+  transition: translate var(--k-glide) var(--k-ease), opacity var(--k-move) var(--k-ease);
+}
+.k-plate.is-on { opacity: 1; }
+
+/* --- App dock: the bar itself grows upward to hold the lifted app, so the
+   chosen icon never sticks out of a still bar. Only the bar's backdrop moves
+   (an absolutely placed layer), so nothing else on the page is laid out again. */
+.k-dock {
+  position: relative;
+  isolation: isolate;
+  height: 14.1rem;
+  align-items: flex-end;
+  padding: 0 1.5rem 1.5rem;
+  background: none;
+  border-color: transparent;
+  backdrop-filter: none;
+}
+.k-dock::before {
+  content: "";
+  position: absolute;
+  inset: 5.2rem 0 0; /* resting: the old 8.9rem bar at the bottom */
+  z-index: -2;
+  border-radius: 2.6rem;
+  background: var(--k-glass);
+  border: 0.1rem solid var(--k-line);
+  backdrop-filter: blur(2.4rem);
+  transition: top var(--k-glide) var(--k-ease);
+}
+.k-dock.is-active::before { top: 0; }
+.k-dock-app { transform-origin: 50% 100%; }
+.k-dock-app.is-selected { translate: 0 -1rem; }
+.k-dock-plate {
+  position: absolute;
+  left: 0;
+  bottom: 1.7rem;
+  width: 9.7rem;
+  height: 9.7rem;
+  /* centre of the first app: padding 1.5rem + half an app 2.95rem */
+  margin-left: calc(4.45rem - 4.85rem);
+  translate: calc(var(--i, 0) * 7.9rem) 0; /* one app 5.9rem + gap 2rem */
+  border-radius: 2.6rem;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 0.1rem rgba(255, 255, 255, 0.06);
+  opacity: 0;
+  z-index: -1;
+  pointer-events: none;
+  transition: translate var(--k-glide) var(--k-ease), opacity var(--k-move) var(--k-ease);
+}
+.k-dock.is-active .k-dock-plate { opacity: 1; }
+
+/* --- App background: the tint flows from one app to the next, the big
+   letter fades in and drifts like the game pictures do --- */
+@property --k-app-tint {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #1e2638;
+}
+.app-world { transition: opacity 220ms, --k-app-tint 700ms ease; }
+@keyframes k-mono-in { from { opacity: 0; translate: 3rem 0; } to { opacity: 1; translate: 0 0; } }
+.app-world .k-monogram {
+  animation: k-mono-in 520ms var(--k-ease) both, k-drift 26s ease-in-out 520ms infinite alternate;
+}
+
+/* --- Launch screen: the game's own picture, its name and the K. Core, until
+   the game takes the screen --- */
+@keyframes k-launch-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes k-launch-art { from { scale: 1.04; } to { scale: 1.12; } }
+.k-launching {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: grid;
+  place-items: center;
+  background: var(--k-base);
+  animation: k-launch-in 280ms var(--k-ease) both;
+}
+.k-launching-art { position: absolute; inset: 0; opacity: 0.45; filter: blur(1.2rem) saturate(1.1); }
+.k-launching-art > .art { width: 100%; height: 100%; animation: k-launch-art 12s ease-out both; }
+.k-launching::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 0%, color-mix(in srgb, var(--k-base) 85%, transparent) 75%);
+}
+.k-launching-body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.k-launching-body .k-core-loader { margin: 0 0 4.4rem; }
+.k-launching-body h2 {
+  margin: 0;
+  max-width: 80vw;
+  font: 700 6.4rem/1.05 "Space Grotesk", sans-serif;
+  letter-spacing: -0.2rem;
+  color: #fff;
+}
+.k-launching-body p { margin: 1.6rem 0 0; font-size: 1.9rem; color: var(--k-soft); letter-spacing: 0.1rem; }
+.k-launching-hint {
+  position: absolute;
+  right: 4rem;
+  bottom: 3rem;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  font-size: 1.5rem;
+  color: var(--k-text);
+}
+
+/* --- Behind a game: every animation rests --- */
+.kos-shell.is-away *,
+.kos-shell.is-away *::before,
+.kos-shell.is-away *::after { animation-play-state: paused !important; }
+
+/* --- Back from a game: the picture comes up from black, then the page --- */
+@keyframes k-return-world { from { opacity: 0; scale: 1.03; } to { opacity: 1; scale: 1; } }
+@keyframes k-return-up { from { opacity: 0; translate: 0 1.6rem; } to { opacity: 1; translate: 0 0; } }
+.kos-shell.k-return .world { animation: k-return-world 700ms var(--k-ease) both; }
+/* the hero's own parts, not .k-hero itself: it has its own entrance, and
+   swapping its animation back would play that entrance a second time */
+.kos-shell.k-return .topbar,
+.kos-shell.k-return .k-hero > *,
+.kos-shell.k-return .k-rail,
+.kos-shell.k-return .k-status { animation: k-return-up 460ms var(--k-ease) both; }
+.kos-shell.k-return .k-hero > * { animation-delay: 80ms; }
+.kos-shell.k-return .k-rail { animation-delay: 140ms; }
+.kos-shell.k-return .k-status { animation-delay: 200ms; }
+
+/* --- Quick Menu: the shade fades in first, then the sheet rises and settles.
+   With the window manager blur on, the shade is lighter (the blur does the work). --- */
+.qm-shade { opacity: 0; transition: opacity 220ms ease; }
+.qm.is-open .qm-shade { opacity: 1; }
+.qm-sheet { scale: 0.985; transform-origin: 50% 100%; transition: transform 340ms var(--k-ease), scale 340ms var(--k-ease); }
+.qm.is-open .qm-sheet { scale: 1; }
+@keyframes k-qm-in { from { opacity: 0; translate: 0 1.2rem; } to { opacity: 1; translate: 0 0; } }
+.qm.is-open .qm-now { animation: k-qm-in 320ms var(--k-ease) both; }
+.qm.is-open .qm-panel { animation: k-qm-in 320ms var(--k-ease) 40ms both; }
+.qm.is-open .qm-bottom { animation: k-qm-in 320ms var(--k-ease) 80ms both; }
+.qm.has-blur .qm-shade {
+  background: linear-gradient(0deg, color-mix(in srgb, var(--k-base) 78%, transparent) 0%, color-mix(in srgb, var(--k-base) 45%, transparent) 50%, color-mix(in srgb, var(--k-base) 25%, transparent) 100%);
+}
+
+/* --- Sade: a red line glides under the chosen game, square plates --- */
+[data-profile="sade"] .k-plate {
+  bottom: -1.4rem;
+  width: 4.8rem;
+  height: 0.3rem;
+  margin-left: calc(5.85rem - 2.4rem);
+  border-radius: 0;
+  background: var(--k-red);
+}
+[data-profile="sade"] .k-dock::before { border-radius: 0.8rem; }
+[data-profile="sade"] .k-dock-plate { border-radius: 0.4rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .k-plate, .k-dock-plate, .k-dock::before, .qm-sheet { transition: none; }
+  .k-launching-art > .art, .app-world .k-monogram,
+  .kos-shell.k-return .world, .kos-shell.k-return .topbar, .kos-shell.k-return .k-hero > *,
+  .kos-shell.k-return .k-rail, .kos-shell.k-return .k-status,
+  .qm.is-open .qm-now, .qm.is-open .qm-panel, .qm.is-open .qm-bottom { animation: none; }
+}

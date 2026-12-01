@@ -1363,6 +1363,62 @@ def power_action(kind):
 
 # ---------------------------------------------------------------- actions
 
+STEAM_QUIET = {"until": 0.0, "guard": False}
+STEAM_QUIET_LOCK = threading.Lock()
+STEAM_BINARIES = ("steam", "steamwebhelper")
+
+
+def _steam_streams():
+    """Sound streams of the Steam client itself (not of games): [(id, muted)]."""
+    code, out = _run(["pactl", "-f", "json", "list", "sink-inputs"])
+    try:
+        items = json.loads(out) if code == 0 and out else []
+    except ValueError:
+        return []
+    return [(str(i.get("index")), bool(i.get("mute"))) for i in items if isinstance(i, dict)
+            and (i.get("properties") or {}).get("application.process.binary") in STEAM_BINARIES]
+
+
+def unmute_steam():
+    """Every Steam stream audible again (end of a launch, and at helper start in
+    case a helper that crashed mid-launch left one muted)."""
+    if IS_WINDOWS or not shutil.which("pactl"):
+        return 0
+    quiet = [sid for sid, muted in _steam_streams() if muted]
+    for sid in quiet:
+        _run(["pactl", "set-sink-input-mute", sid, "0"])
+    return len(quiet)
+
+
+def quiet_steam(seconds=30):
+    """Round 14: while a game starts, Steam's own sounds stay muted (Big Picture
+    waking up played its start-up movie behind K.OS's launch screen). Games
+    play through their own streams and are never touched. Afterwards every
+    Steam stream is audible again."""
+    if IS_WINDOWS or not shutil.which("pactl"):
+        return
+    with STEAM_QUIET_LOCK:
+        STEAM_QUIET["until"] = time.monotonic() + seconds
+        if STEAM_QUIET["guard"]:
+            return  # the guard already running now simply lasts longer
+        STEAM_QUIET["guard"] = True
+
+    def guard():
+        while True:
+            with STEAM_QUIET_LOCK:
+                if time.monotonic() >= STEAM_QUIET["until"]:
+                    STEAM_QUIET["guard"] = False
+                    break
+            for sid, muted in _steam_streams():
+                if not muted:
+                    _run(["pactl", "set-sink-input-mute", sid, "1"])
+            time.sleep(0.2)
+        n = unmute_steam()
+        if n:
+            log.info("launch: Steam sound muted while the game started (%d stream(s))", n)
+    threading.Thread(target=guard, daemon=True).start()
+
+
 def run_detached(cmd):
     kwargs = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
     if IS_WINDOWS:
@@ -1458,13 +1514,14 @@ def ui_theme_path():
 
 
 def ui_theme():
-    """K.OS Home look chosen in Ayarlar > Ekran > Arayüz: klasik (default) or yeni."""
+    """K.OS Home look chosen in Ayarlar > Ekran > Arayüz: yeni (default since
+    round 14) or klasik. Klasik is also the backup when Yeni fails (shell)."""
     try:
         with open(ui_theme_path(), encoding="utf-8") as f:
             value = f.read().strip().lower()
     except OSError:
-        return "klasik"
-    return value if value in UI_THEMES else "klasik"
+        return "yeni"
+    return value if value in UI_THEMES else "yeni"
 
 
 def set_ui_theme(value):
@@ -1689,6 +1746,7 @@ class Handler(BaseHTTPRequestHandler):
                 # The game's controller layout is ready before the game opens
                 self.server.controller.apply(appid, self.server.traits_for(appid))
                 LAST_START[0] = time.monotonic()
+                quiet_steam()
                 open_steam_url("steam://rungameid/%d" % appid)
                 log.info("launch %d", appid)
                 self.send_json({"ok": True})
@@ -1908,6 +1966,7 @@ def main():
         threading.Thread(target=watchdog, daemon=True).start()
 
     if not IS_WINDOWS:
+        threading.Thread(target=unmute_steam, daemon=True).start()
         server.controller.apply(None, None, force=True)
         threading.Thread(target=server.watcher.loop, daemon=True).start()
 
