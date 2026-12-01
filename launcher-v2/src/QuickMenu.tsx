@@ -11,6 +11,7 @@ import { subscribeInput, isHeld, type InputAction } from "./input";
 import { bump, pressed } from "./navigation";
 import { playSound } from "./sound";
 import { readProfile } from "./profile";
+import { APP_SWATCH, NEUTRAL, paletteVars, swatchOf } from "./palette";
 import { Icon, type IconName } from "./ui";
 import { T } from "./strings";
 import { DEV } from "./dev";
@@ -111,6 +112,30 @@ export default function QuickMenu() {
   // What the player is in: a game, a web app, or nothing
   const game = q?.game ?? null;
   const webapp = !game && q?.webapps.length ? q.webapps[0] : null;
+  // Round 15, Sahne: the Quick Menu takes the colors of what it covers
+  const sahneKey = game ? `g${game.appid}` : webapp ? `w${webapp.id}` : "";
+  const [profileName, setProfileName] = useState(readProfile);
+  useEffect(() => {
+    const root = document.documentElement;
+    const apply = (vars: Record<string, string>) =>
+      Object.entries(vars).forEach(([name, value]) => root.style.setProperty(name, value));
+    if (profileName !== "sahne") {
+      Object.keys(paletteVars(NEUTRAL)).forEach((name) => root.style.removeProperty(name));
+      return;
+    }
+    if (!game) {
+      const kind = { hbomax: "hbo", xcloud: "xbox" }[webapp?.id ?? ""] ?? webapp?.id ?? "";
+      apply(paletteVars(APP_SWATCH[kind] ?? NEUTRAL));
+      return;
+    }
+    let stop = false;
+    swatchOf(`/api/art/${game.appid}/hero`).then((swatch) => {
+      if (!stop) apply(paletteVars(swatch ?? NEUTRAL));
+    });
+    return () => {
+      stop = true;
+    };
+  }, [sahneKey, open, profileName]);
   const nowButtons: { id: string; label: string; primary?: boolean; run: () => void }[] = game
     ? [
         { id: "resume", label: "Oyuna dön", primary: true, run: close },
@@ -249,7 +274,11 @@ export default function QuickMenu() {
   };
 
   useEffect(() => {
-    const setProfile = () => (document.documentElement.dataset.profile = readProfile());
+    const setProfile = () => {
+      const next = readProfile();
+      document.documentElement.dataset.profile = next;
+      setProfileName(next); // Sahne colors follow a profile change at once
+    };
     setProfile();
     window.addEventListener("storage", setProfile);
     const show = () => {

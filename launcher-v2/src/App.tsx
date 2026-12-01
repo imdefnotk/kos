@@ -10,6 +10,7 @@ import { DEV } from "./dev";
 import { DevOverlay } from "./DevOverlay";
 import { readProfile, saveProfile, type Profile } from "./profile";
 import { BluetoothPanel, WifiPanel, dialogBack } from "./connect";
+import { APP_SWATCH, NEUTRAL, paletteVars, swatchOf } from "./palette";
 import {
   AppMark,
   Art,
@@ -222,6 +223,29 @@ export default function App() {
     const timer = window.setTimeout(() => setArtGame(heroGame), artGame ? 140 : 0);
     return () => window.clearTimeout(timer);
   }, [heroGame?.appid]);
+  // Round 15, Sahne: the colors follow the game picture on screen (or the
+  // chosen app). Picked after the picture settles, so quick presses through
+  // the rail never flicker the colors.
+  const [sahneVars, setSahneVars] = useState(() => paletteVars(NEUTRAL));
+  const sahneKey = artGame ? `g${artGame.appid}` : selected.type === "app" ? `a${selected.app.kind}` : "";
+  useEffect(() => {
+    if (profile !== "sahne" || !sahneKey) return;
+    if (!artGame) {
+      if (selected.type === "app") setSahneVars(paletteVars(APP_SWATCH[selected.app.kind] ?? NEUTRAL));
+      return;
+    }
+    let stop = false;
+    // The cover is tried when the big picture cannot be read (one that comes
+    // from Steam's servers without permission to read its pixels)
+    swatchOf(artGame.art.hero)
+      .then((swatch) => swatch ?? swatchOf(artGame.art.portrait))
+      .then((swatch) => {
+        if (!stop) setSahneVars(paletteVars(swatch ?? NEUTRAL));
+      });
+    return () => {
+      stop = true;
+    };
+  }, [profile, sahneKey]);
   // Only the current picture and the two before it stay loaded (round 13a):
   // a big library no longer keeps every game's full-screen art in memory.
   // Newest on top: it fades in over the old one, which is still fully there.
@@ -555,6 +579,15 @@ export default function App() {
   // screen, and coming back from a game plays a short entrance.
   const [away, setAway] = useState(false);
   const [returning, setReturning] = useState(false);
+  // Round 15: the same entrance plays once when the console first shows Home
+  const entered = useRef(false);
+  useEffect(() => {
+    if (entered.current || liveLib === undefined) return;
+    entered.current = true;
+    setReturning(true);
+    // no cleanup on purpose: a library refresh within 0.9 s must not cancel it
+    window.setTimeout(() => setReturning(false), 900);
+  }, [liveLib]);
   const leftForGame = useRef(false);
   const busyRef = useRef(false);
   busyRef.current = !!(running || launching);
@@ -681,6 +714,7 @@ export default function App() {
     <main
       className={`kos-shell screen-${screen} ${idle ? "is-idle" : ""} ${away ? "is-away" : ""} ${returning ? "k-return" : ""}`}
       data-profile={profile}
+      style={profile === "sahne" ? (sahneVars as CSSProperties) : undefined}
     >
       {launching && (
         <div className="k-launching" role="status" aria-live="polite">
@@ -850,18 +884,25 @@ export default function App() {
                   aria-label="Seçili içerik"
                   key={heroKey}
                 >
-                  <div className="k-eyebrow">
+                  {/* Written in sentence case, shown in capitals by the profiles that
+                      want them (round 15). is-generic: only says what kind of
+                      tile it is, Sahne leaves those out. */}
+                  <div
+                    className={`k-eyebrow ${
+                      selected.type === "game" && (selected.resume || homeIndex === 0) ? "" : "is-generic"
+                    }`}
+                  >
                     {/* Round 13b: the dot only shows when the game is running */}
                     {selected.type === "game" && selected.resume && <span className="k-eyebrow-dot is-live" />}
                     {selected.type === "game"
                       ? selected.resume
-                        ? "ŞU AN AÇIK"
+                        ? "Şu an açık"
                         : homeIndex === 0
-                          ? "EN SON OYNADIĞIN"
-                          : "OYUN"
+                          ? "En son oynadığın"
+                          : "Oyun"
                       : selected.app.id === "windows"
-                        ? "SİSTEM"
-                        : "UYGULAMA"}
+                        ? "Sistem"
+                        : "Uygulama"}
                   </div>
                   <HeroTitle
                     name={selected.type === "game" ? selected.game.name : selected.app.name}

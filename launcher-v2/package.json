@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --experimental-strip-types --test tests/input.test.mjs"
+    "test": "node --experimental-strip-types --test tests/input.test.mjs tests/palette.test.mjs"
   },
   "dependencies": {
     "react": "^19.0.0",

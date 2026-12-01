@@ -764,7 +764,7 @@
 .k-dock-app.is-selected .k-dock-label { opacity: 1; }
 
 /* Eyebrow: bigger, and no dot unless the game is running */
-.k-eyebrow { font-size: 1.5rem; }
+.k-eyebrow { font-size: 1.5rem; text-transform: uppercase; }
 
 /* Game logo as the title (text title kept for screen readers) */
 .k-title { position: relative; }
@@ -1138,3 +1138,150 @@
   .kos-shell.k-return .k-rail, .kos-shell.k-return .k-status,
   .qm.is-open .qm-now, .qm.is-open .qm-panel, .qm.is-open .qm-bottom { animation: none; }
 }
+
+/* ================= Round 15: Sahne =================
+   The game on screen takes the stage: its own picture colors K.OS Home.
+   src/palette.ts reads the picture and puts the --k-* colors on .kos-shell
+   (Quick Menu: on <html>); here they morph from one game to the next. The
+   K. dot stays logo red. One bold idea, everything else stays quiet. */
+@property --k-base { syntax: "<color>"; inherits: true; initial-value: #0a0a0c; }
+@property --k-panel { syntax: "<color>"; inherits: true; initial-value: #141417; }
+@property --k-panel-2 { syntax: "<color>"; inherits: true; initial-value: #1f1f23; }
+@property --k-glass { syntax: "<color>"; inherits: true; initial-value: rgba(20, 20, 23, 0.55); }
+@property --k-line { syntax: "<color>"; inherits: true; initial-value: rgba(255, 255, 255, 0.08); }
+@property --k-accent { syntax: "<color>"; inherits: true; initial-value: #f4f4f5; }
+@property --k-accent-ink { syntax: "<color>"; inherits: true; initial-value: #0a0a0c; }
+@property --k-glow { syntax: "<color>"; inherits: true; initial-value: rgba(244, 244, 245, 0.18); }
+@property --k-soft { syntax: "<color>"; inherits: true; initial-value: #d4d4d8; }
+@property --k-muted { syntax: "<color>"; inherits: true; initial-value: #a1a1aa; }
+
+/* Before a picture has been read (and in a plain browser): calm neutral */
+[data-profile="sahne"] {
+  --k-base: hsl(228 5% 5.5%);
+  --k-panel: hsl(228 3.8% 10.5%);
+  --k-panel-2: hsl(228 3.4% 14.5%);
+  --k-glass: hsl(228 3.8% 10.5% / 0.72);
+  --k-line: hsl(228 4.8% 85% / 0.16);
+  --k-accent: hsl(228 12% 70%);
+  --k-accent-ink: hsl(228 6% 5%);
+  --k-glow: hsl(228 12% 60% / 0.42);
+  --k-soft: hsl(228 6% 86%);
+  --k-muted: hsl(228 1.7% 72%);
+  transition-property: --k-base, --k-panel, --k-panel-2, --k-glass, --k-line, --k-accent, --k-accent-ink,
+    --k-glow, --k-soft, --k-muted;
+  transition-duration: 300ms;
+  transition-timing-function: ease-out;
+}
+
+/* --- The picture fills the whole screen; the text side and the bottom are
+   shaded in the game's own darkest color, not in grey --- */
+[data-profile="sahne"] .screen-home .world-art { left: 0; }
+[data-profile="sahne"] .screen-home .world-vignette {
+  background:
+    linear-gradient(90deg, var(--k-base) 0%, color-mix(in srgb, var(--k-base) 90%, transparent) 20%,
+      color-mix(in srgb, var(--k-base) 45%, transparent) 44%, transparent 68%),
+    linear-gradient(0deg, var(--k-base) 0%, color-mix(in srgb, var(--k-base) 92%, transparent) 22%,
+      color-mix(in srgb, var(--k-base) 20%, transparent) 50%, transparent 62%,
+      color-mix(in srgb, var(--k-base) 55%, transparent) 100%);
+}
+/* The memorable part: the game's light spills up from the bottom left corner,
+   behind the title and the rail, like a lamp in the room */
+[data-profile="sahne"] .world-vignette::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 58% 62% at 6% 104%, var(--k-glow), transparent 72%),
+    radial-gradient(ellipse 40% 30% at 30% 100%, color-mix(in srgb, var(--k-glow) 60%, transparent), transparent 80%);
+  pointer-events: none;
+}
+
+/* --- Words above the title: sentence case in the game's color; labels that
+   only say "game" or "app" are left out (the picture already says it) --- */
+[data-profile="sahne"] .k-eyebrow {
+  text-transform: none;
+  letter-spacing: 0.02rem;
+  font-size: 1.75rem;
+  font-weight: 600;
+  color: var(--k-accent);
+}
+[data-profile="sahne"] .k-eyebrow.is-generic { visibility: hidden; }
+[data-profile="sahne"] .k-meta { color: color-mix(in srgb, var(--k-soft) 85%, transparent); }
+
+/* --- Play: filled with the game's color (dark text, 7:1 or more for every
+   hue, see palette.ts). The focus frame is white so it shows on the fill. --- */
+[data-profile="sahne"] .k-primary,
+[data-profile="sahne"] .qm-btn.is-primary,
+[data-profile="sahne"] .primary-button {
+  background: var(--k-accent);
+  color: var(--k-accent-ink);
+}
+[data-profile="sahne"] .k-primary:focus,
+[data-profile="sahne"] .qm-btn.is-primary.is-active { outline-color: #fff; }
+[data-profile="sahne"] .k-circle { background: var(--k-glass); border-color: var(--k-line); }
+
+/* --- The chosen tile wears the game's light, not a grey shadow --- */
+[data-profile="sahne"] .k-tile.is-selected { box-shadow: 0 1.6rem 4.4rem var(--k-glow); }
+[data-profile="sahne"] .k-plate {
+  background: radial-gradient(closest-side, var(--k-accent), transparent);
+  opacity: 0;
+}
+[data-profile="sahne"] .k-plate.is-on { opacity: 0.55; }
+
+/* --- Launch screen: the game's light behind its name --- */
+[data-profile="sahne"] .k-launching::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(ellipse 45% 40% at 50% 52%, var(--k-glow), transparent 70%);
+  pointer-events: none;
+}
+[data-profile="sahne"] .k-launching-art { opacity: 0.6; }
+
+/* --- Quick Menu: the color of what it covers runs through the bar and sliders --- */
+[data-profile="sahne"] .qm-shade {
+  background: linear-gradient(0deg, var(--k-base) 0%, color-mix(in srgb, var(--k-base) 84%, transparent) 36%,
+    color-mix(in srgb, var(--k-base) 30%, transparent) 64%, color-mix(in srgb, var(--k-base) 12%, transparent) 100%);
+}
+[data-profile="sahne"] .qm.has-blur .qm-shade {
+  background: linear-gradient(0deg, color-mix(in srgb, var(--k-base) 78%, transparent) 0%,
+    color-mix(in srgb, var(--k-base) 42%, transparent) 50%, color-mix(in srgb, var(--k-base) 22%, transparent) 100%);
+}
+[data-profile="sahne"] .qm-slider > i { background: var(--k-accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-profile="sahne"] { transition-duration: 0s; }
+}
+
+/* ================= Round 15: sofa-size text =================
+   Settings, dialogs and lists were 11 to 14 px at 1080p, too small to read
+   from three metres. Every profile gets these (readability is not a theme). */
+.settings-categories > .focusable { font-size: 1.9rem; }
+.settings-content > h2 { font-size: 2.8rem; }
+.settings-action-row,
+.settings-info-row { font-size: 1.85rem; }
+.settings-info-row strong { font-size: 1.7rem; }
+.settings-action-row small,
+.settings-info-row small { font-size: 1.45rem; }
+.settings-note { font-size: 1.6rem; line-height: 1.5; }
+.settings-subheading { font-size: 1.4rem; }
+.page-heading p { font-size: 1.6rem; }
+.controller-map { font-size: 1.35rem; }
+.system-dialog { width: 64rem; }
+.system-dialog header .eyebrow { font-size: 1.1rem; }
+.dialog-description { font-size: 1.5rem; line-height: 1.45; }
+.option-list > .focusable { font-size: 1.85rem; }
+.power-list > .focusable > span:nth-child(2) { font-size: 1.7rem; }
+.power-list small { font-size: 1.3rem; }
+.connect-list small { font-size: 1.35rem; }
+.library-card-meta > strong { font-size: 1.75rem; }
+.library-card-meta > span { font-size: 1.35rem; }
+.library-card-meta .icon { width: 1.5rem; height: 1.5rem; }
+.eyebrow { font-size: 1.2rem; }
+.store-meta h2 { font-size: 1.95rem; }
+.store-meta p { font-size: 1.35rem; }
+.store-cta { font-size: 1.4rem; padding: 0.8rem 1.4rem; }
+/* "Yüklü" is plain status text, not a badge */
+.store-art > span:last-child:not(.app-mark) { font-size: 1.05rem; border: 0; padding: 0; color: rgba(255, 255, 255, 0.55); }
+.store-note { font-size: 1.3rem; }

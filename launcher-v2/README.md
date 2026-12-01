@@ -22,7 +22,7 @@ Nothing to build by hand. The image build (Containerfile, stage `ui`) runs
   (`none`: its click plays it).
 - Design (29 Nov concept, https://claude.ai/artifact/3N5Sj2B7y5L5XmDNsfYg6X):
   `src/yeni.css` (loaded after `index.css`) holds the color profiles
-  (`data-profile` = mavi, kirmizi, grafit, sade; `src/profile.ts`, chosen in
+  (`data-profile` = mavi, kirmizi, grafit, sade, sahne; `src/profile.ts`, chosen in
   Ayarlar > Ekran > Renk profili), the cinematic Home, the K. Core and the
   Quick Menu. The K. dot is always the logo red #E5322D.
 - Quick Menu: `menu.html` + `src/QuickMenu.tsx`. The helper sends the shell's
@@ -44,6 +44,15 @@ image, so the store only opens them.
   entrance when coming back from a game, every animation paused while Home is
   behind a game, a light that glides under the chosen game, a dock bar that
   grows to hold the chosen app, and a softer Quick Menu entrance.
+- Sahne profile (round 15, the default): the chosen game's own picture colors
+  the whole screen. `src/palette.ts` reads a tiny copy of the picture, picks
+  its most vivid hue and builds every --k-* color from it with fixed lightness
+  (contrast is tested for every hue in `tests/palette.test.mjs`); the colors
+  morph between games, the light spills up from the bottom left corner, the
+  Quick Menu takes the colors of what it covers. A console that saved another
+  profile shows Sahne once after the update; choosing again in Ayarlar sticks.
+- Sofa-size text (round 15, every profile): Settings, dialogs, the library and
+  the store were 9 to 14 px at 1080p; now about 15 to 20 px.
 - Quick Menu blur (test switch): create `~/.config/kos-home-x11` on the console
   and restart; K.OS Home then runs through XWayland and KWin blurs the game
   behind the Quick Menu. Delete the file to go back.
