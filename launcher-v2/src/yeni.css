@@ -39,6 +39,20 @@
   --k-soft: #d4d4d8;
   --k-muted: #a1a1aa;
 }
+/* Sade: the K.OS Home (Lovable) concept. Its "crimson" was close to but not
+   the logo red, so the marks use --k-red. Its shapes live at the end. */
+[data-profile="sade"] {
+  --k-base: #09090b;
+  --k-panel: #18181b;
+  --k-panel-2: #232327;
+  --k-glass: rgba(24, 24, 27, 0.82);
+  --k-line: rgba(255, 255, 255, 0.08);
+  --k-accent: #f4f4f5;
+  --k-accent-ink: #09090b;
+  --k-glow: transparent;
+  --k-soft: #d4d4d8;
+  --k-muted: #a1a1aa;
+}
 
 :root { background: var(--k-base); color: var(--k-text); }
 .kos-shell { background: var(--k-base); }
@@ -833,3 +847,107 @@
 }
 .k-shot-view > img { max-width: 88%; max-height: 82%; border-radius: 1.2rem; box-shadow: 0 2rem 6rem rgba(0, 0, 0, 0.6); }
 .k-shot-view > span { position: absolute; right: 4rem; bottom: 3rem; display: flex; gap: 0.8rem; align-items: center; font-size: 1.5rem; color: var(--k-text); }
+
+/* ================= Round 13c: Sade profile shapes =================
+   Flat and sharp like the K.OS Home concept: small corners, the white focus
+   frame without a glow (--k-glow is transparent), logo-red marks for "this one
+   is chosen" (white Play button edge, current tab, Quick Menu tab, sliders).
+   Kept from Yeni on purpose: the TV-sized text, the 0.2rem frame (the concept's
+   1.5px frame is too thin from the sofa) and no wrap-around. */
+[data-profile="sade"] .k-tile,
+[data-profile="sade"] .k-tile.is-selected,
+[data-profile="sade"] .k-dock-app,
+[data-profile="sade"] .k-dock-app.is-selected,
+[data-profile="sade"] .k-pill,
+[data-profile="sade"] .k-circle,
+[data-profile="sade"] .k-shot-view > img,
+[data-profile="sade"] .system-tray,
+[data-profile="sade"] .input-hints,
+[data-profile="sade"] .qm-btn,
+[data-profile="sade"] .qm-slider,
+[data-profile="sade"] .qm-item,
+[data-profile="sade"] .qm-control,
+[data-profile="sade"] .qm-message { border-radius: 0.4rem; }
+[data-profile="sade"] .k-dock,
+[data-profile="sade"] .qm-now,
+[data-profile="sade"] .qm-panel,
+[data-profile="sade"] .qm-bar,
+[data-profile="sade"] .system-dialog,
+[data-profile="sade"] .settings-content,
+[data-profile="sade"] .store-card,
+[data-profile="sade"] .library-card { border-radius: 0.8rem; }
+[data-profile="sade"] .qm-now > img { border-radius: 0.4rem; }
+[data-profile="sade"] .shoulder-hint { border-radius: 0.3rem; }
+
+/* The concept's launch button: white, square-ish, a red edge on the left */
+[data-profile="sade"] .k-primary,
+[data-profile="sade"] .qm-btn.is-primary,
+[data-profile="sade"] .primary-button {
+  border-radius: 0.4rem;
+  border-left: 0.3rem solid var(--k-red);
+}
+
+/* Current section: a red underline instead of a pill */
+[data-profile="sade"] .section-nav .focusable { border-radius: 0; }
+[data-profile="sade"] .section-nav .is-current {
+  background: transparent;
+  box-shadow: inset 0 -0.25rem 0 var(--k-red);
+}
+[data-profile="sade"] .qm-control.is-current {
+  background: var(--k-panel-2);
+  color: var(--k-text);
+  box-shadow: inset 0 -0.25rem 0 var(--k-red);
+}
+[data-profile="sade"] .qm-slider > i { background: var(--k-red); }
+[data-profile="sade"] .k-pill > i.is-on { background: var(--k-red); }
+
+/* Ayarlar shows Sade's swatch half white, half red (Grafit is all white) */
+[data-profile="sade"] .k-swatch { background: linear-gradient(135deg, var(--k-accent) 50%, var(--k-red) 50%); }
+
+/* ================= Round 13c: Wi-Fi, Bluetooth, keyboard ================= */
+.system-dialog.connect-dialog { width: 78rem; }
+/* padding: room for the focus frame (0.2rem + 0.3rem offset) inside the scroll box */
+.connect-list { max-height: 52rem; overflow-y: auto; padding: 0.6rem; }
+.connect-list > .focusable > span { display: flex; align-items: center; gap: 1.4rem; min-width: 0; }
+.connect-list .icon { width: 2rem; height: 2rem; color: var(--k-soft); flex: none; }
+.connect-list small { font-size: 1.2rem; color: var(--k-muted); }
+.connect-signal { font: 600 1.4rem/1 "Space Grotesk", sans-serif; color: var(--k-muted); }
+.k-keyboard { display: flex; flex-direction: column; gap: 0.9rem; }
+.k-keyboard-field {
+  display: flex;
+  align-items: center;
+  height: 5.6rem;
+  padding: 0 2rem;
+  margin-bottom: 1rem;
+  border-radius: 1.2rem;
+  background: rgba(255, 255, 255, 0.05);
+  border: 0.1rem solid var(--k-line);
+  font: 500 2.2rem/1 Inter, sans-serif;
+  letter-spacing: 0.1rem;
+  overflow: hidden;
+  white-space: pre;
+}
+.k-keyboard-field > i { width: 0.2rem; height: 2.6rem; margin-left: 0.3rem; background: var(--k-accent); animation: k-breathe 1.2s steps(2) infinite; }
+.k-keyboard-row { display: flex; justify-content: center; gap: 0.8rem; }
+.k-keyboard-row > .focusable {
+  min-width: 5.2rem;
+  height: 5.2rem;
+  padding: 0 1.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.05);
+  border: 0.1rem solid var(--k-line);
+  font-size: 1.9rem;
+}
+.k-keyboard-row.is-actions { margin-top: 0.8rem; }
+.k-keyboard-row.is-actions > .focusable { font-size: 1.5rem; }
+.k-keyboard-row > .is-wide { flex: 1; }
+.k-keyboard-row > .is-on { background: color-mix(in srgb, var(--k-accent) 22%, transparent); }
+.k-keyboard-row > .is-primary { background: #f2f4f8; color: #080b12; font-weight: 600; padding: 0 2.6rem; }
+[data-profile="sade"] .k-keyboard-row > .focusable,
+[data-profile="sade"] .k-keyboard-field { border-radius: 0.4rem; }
+[data-profile="sade"] .k-keyboard-row > .is-primary { border-left: 0.3rem solid var(--k-red); }
+@media (prefers-reduced-motion: reduce) { .k-keyboard-field > i { animation: none; } }

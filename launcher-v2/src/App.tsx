@@ -9,6 +9,7 @@ import { T } from "./strings";
 import { DEV } from "./dev";
 import { DevOverlay } from "./DevOverlay";
 import { readProfile, saveProfile, type Profile } from "./profile";
+import { BluetoothPanel, WifiPanel, dialogBack } from "./connect";
 import {
   AppMark,
   Art,
@@ -22,7 +23,7 @@ import {
 import { SettingsView } from "./Settings";
 
 type Screen = "home" | "library" | "store" | "settings";
-type Dialog = "power" | "windows" | "options" | "sort" | "capture" | null;
+type Dialog = "power" | "windows" | "options" | "sort" | "capture" | "wifi" | "bluetooth" | null;
 type HomeItem =
   | { type: "game"; game: Game; resume: boolean }
   | { type: "app"; app: (typeof sampleApps)[number] };
@@ -401,7 +402,10 @@ export default function App() {
       }
       if (action === "B") {
         playSound("back");
-        if (dialog) setDialog(null);
+        // Round 13c: the Wi-Fi keyboard goes back to the list first
+        if (dialog) {
+          if (!dialogBack.current?.()) setDialog(null);
+        }
         else if (screen === "settings") setScreen(returnScreen);
         else if (screen !== "home") setScreen("home");
         return true;
@@ -462,6 +466,10 @@ export default function App() {
               ? `sort-${sort}`
               : dialog === "capture"
                 ? "capture-back"
+                : dialog === "wifi"
+                  ? "wifi-0"
+                  : dialog === "bluetooth"
+                    ? "bt-0"
                 : screen === "home"
                   ? "tile-0"
                   : screen === "library"
@@ -1116,6 +1124,7 @@ export default function App() {
                 uiSounds={uiSounds}
                 profile={profile}
                 onProfile={setProfile}
+                onConnect={setDialog}
                 onUiSounds={(on) => {
                   setSoundsOn(on);
                   setUiSounds(on);
@@ -1179,7 +1188,7 @@ export default function App() {
       {dialog && (
         <div className="dialog-shade">
           <section
-            className={`system-dialog ${dialog === "capture" ? "capture-dialog" : ""}`}
+            className={`system-dialog ${dialog === "capture" ? "capture-dialog" : ""} ${dialog === "wifi" || dialog === "bluetooth" ? "connect-dialog" : ""}`}
             data-scope={`dialog-${dialog}`}
             role="dialog"
             aria-modal="true"
@@ -1188,7 +1197,7 @@ export default function App() {
             <header>
               <div>
                 <span className="eyebrow">
-                  K.OS / {dialog === "power" || dialog === "windows" ? "SİSTEM" : "SENİN ALANIN"}
+                  K.OS / {dialog === "power" || dialog === "windows" || dialog === "wifi" || dialog === "bluetooth" ? "SİSTEM" : "SENİN ALANIN"}
                 </span>
                 <h2 id="dialog-title">
                   {dialog === "power"
@@ -1199,7 +1208,11 @@ export default function App() {
                         ? contextGame.name
                         : dialog === "sort"
                           ? "Nasıl sıralayalım?"
-                          : "Son kare."}
+                          : dialog === "wifi"
+                            ? T.wifiTitle
+                            : dialog === "bluetooth"
+                              ? T.btTitle
+                              : "Son kare."}
                 </h2>
               </div>
               <FocusButton
@@ -1248,6 +1261,8 @@ export default function App() {
               </div>
             )}
             {dialog === "capture" && <p className="dialog-description">{T.screenshotSoon}</p>}
+            {dialog === "wifi" && <WifiPanel notify={notify} onDone={() => setDialog(null)} />}
+            {dialog === "bluetooth" && <BluetoothPanel notify={notify} />}
           </section>
         </div>
       )}

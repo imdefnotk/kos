@@ -48,4 +48,12 @@ systemctl reboot
 | `art/operator/` | The Operator mascot artwork at every step (original, expanded, cut out, 4K). See `art/operator/README.md` |
 | `windows/kos-windows-setup.ps1` | Windows side: "Return to K.OS" shortcut, Fast Startup off |
 
+## Docs
+
+- [K.OS Home launcher (Klasik)](launcher/README.md): the first K.OS Home and its helper
+- [K.OS Home "Yeni"](launcher-v2/README.md): the second look, its color profiles and what is wired
+- [Yeni integration note](launcher-v2/INTEGRATION.md): Figma Make's original handoff (Turkish)
+- [K.OS startup video](art/boot/README.md): how the startup video is made
+- [The Operator](art/operator/README.md): the mascot artwork
+
 Based on the [Universal Blue image template](https://github.com/ublue-os/image-template).

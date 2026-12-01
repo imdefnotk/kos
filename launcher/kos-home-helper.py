@@ -1093,6 +1093,146 @@ def net_state():
     return st
 
 
+# ---------------------------------------------------------------- Wi-Fi and Bluetooth (round 13c)
+# Ayarlar > İnternet ve Bluetooth in Yeni. nmcli and bluetoothctl do the work;
+# the page can only send a network name, a password or a device address.
+
+def nm_fields(line):
+    """One `nmcli -t` line -> its fields (a ':' inside a value comes as '\\:')."""
+    fields, cur, esc = [], [], False
+    for ch in line:
+        if esc:
+            cur.append(ch)
+            esc = False
+        elif ch == "\\":
+            esc = True
+        elif ch == ":":
+            fields.append("".join(cur))
+            cur = []
+        else:
+            cur.append(ch)
+    fields.append("".join(cur))
+    return fields
+
+
+def wifi_networks():
+    """Networks in reach, the current one first, then by signal. None = no nmcli."""
+    if IS_WINDOWS or not shutil.which("nmcli"):
+        return None
+    # shortcut: a saved network is found by its connection name, which nmcli sets
+    # to the network name; a renamed profile shows as not saved (still connects).
+    _, saved = _run(["nmcli", "-t", "-f", "NAME,TYPE", "connection", "show"])
+    known = {f[0] for f in map(nm_fields, (saved or "").splitlines())
+             if len(f) == 2 and f[1] == "802-11-wireless"}
+    _, out = _run(["nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list",
+                   "--rescan", "auto"], timeout=15)
+    nets = {}
+    for f in map(nm_fields, (out or "").splitlines()):
+        if len(f) != 4 or not f[1]:
+            continue  # hidden networks have no name to show
+        current, signal = f[0] == "*", to_int(f[2], 0) or 0
+        old = nets.get(f[1])
+        if old:  # one name, several access points: keep the best
+            old["current"] = old["current"] or current
+            old["signal"] = max(old["signal"], signal)
+            continue
+        nets[f[1]] = {"ssid": f[1], "signal": signal, "secure": f[3] not in ("", "--"),
+                      "current": current, "known": f[1] in known}
+    return sorted(nets.values(), key=lambda n: (not n["current"], -n["signal"]))
+
+
+def wifi_connect(ssid, password):
+    """(ok, error). No password: a saved or open network. error "password" = ask for one."""
+    if IS_WINDOWS or not shutil.which("nmcli"):
+        return False, "unsupported"
+    if not isinstance(ssid, str) or not ssid or len(ssid.encode("utf-8")) > 32:
+        return False, "bad"
+    if not isinstance(password, str) or (password and not 8 <= len(password) <= 63):
+        return False, "password"
+    _, saved = _run(["nmcli", "-t", "-f", "NAME", "connection", "show"])
+    had_profile = ssid in {nm_fields(line)[0] for line in (saved or "").splitlines()}
+    if not password and had_profile:
+        if _run(["nmcli", "connection", "up", "id", ssid], timeout=20)[0] == 0:
+            log.info("wifi: connected to a saved network")
+            return True, None
+    # shortcut: the password is on nmcli's command line for the few seconds it
+    # runs (other programs of the same machine could read it); fine on a
+    # one-user console, use a secret agent if K.OS ever gets more users.
+    cmd = ["nmcli", "device", "wifi", "connect", ssid] + (["password", password] if password else [])
+    code, _ = _run(cmd, timeout=45)
+    log.info("wifi: connect %s", "ok" if code == 0 else "failed (%d)" % code)
+    if code != 0 and not had_profile:
+        # a wrong password must not leave a broken saved network behind
+        _run(["nmcli", "connection", "delete", "id", ssid], timeout=10)
+    return code == 0, None if code == 0 else "password"
+
+
+BT_MAC = re.compile(r"^[0-9A-F]{2}(:[0-9A-F]{2}){5}\Z")
+BT_SCAN = {"until": 0.0}
+BT_SCAN_S = 60
+
+
+def _bt_devices(which=None):
+    _, out = _run(["bluetoothctl", "devices"] + ([which] if which else []), timeout=5)
+    found = {}
+    for line in (out or "").splitlines():
+        parts = line.strip().split(" ", 2)
+        if len(parts) >= 2 and parts[0] == "Device" and BT_MAC.match(parts[1]):
+            found[parts[1]] = parts[2] if len(parts) == 3 else ""
+    return found
+
+
+def bluetooth_state():
+    """Known and found devices: connected first, then paired. None = no bluetoothctl."""
+    if IS_WINDOWS or not shutil.which("bluetoothctl"):
+        return None
+    paired, connected = _bt_devices("Paired"), _bt_devices("Connected")
+    devices = []
+    for mac, name in _bt_devices().items():
+        nameless = not name or name == mac.replace(":", "-")
+        if nameless and mac not in paired:
+            continue  # nothing a player could recognize
+        devices.append({"mac": mac, "name": mac if nameless else name,
+                        "paired": mac in paired, "connected": mac in connected})
+    devices.sort(key=lambda d: (not d["connected"], not d["paired"], d["name"].lower()))
+    return {"scanning": time.monotonic() < BT_SCAN["until"], "devices": devices}
+
+
+def bluetooth_scan():
+    """Looks for new devices for BT_SCAN_S seconds (in the background)."""
+    if IS_WINDOWS or not shutil.which("bluetoothctl"):
+        return False
+    if time.monotonic() < BT_SCAN["until"]:
+        return True
+    _run(["bluetoothctl", "power", "on"], timeout=5)
+    try:
+        # bluez stops the search when the program that asked for it exits
+        subprocess.Popen(["bluetoothctl", "--timeout", str(BT_SCAN_S), "scan", "on"],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError as e:
+        log.warning("bluetooth scan failed: %s", e)
+        return False
+    BT_SCAN["until"] = time.monotonic() + BT_SCAN_S
+    return True
+
+
+def bluetooth_pair(mac):
+    """Pair, trust (so it reconnects by itself) and connect. Also connects a paired one."""
+    if IS_WINDOWS or not shutil.which("bluetoothctl") or not isinstance(mac, str) or not BT_MAC.match(mac):
+        return False
+    _, info = _run(["bluetoothctl", "info", mac], timeout=5)
+    if "Paired: yes" not in (info or ""):
+        # controllers pair without a code; NoInputNoOutput says K.OS cannot show one
+        _run(["bluetoothctl", "--agent", "NoInputNoOutput", "pair", mac], timeout=30)
+    _run(["bluetoothctl", "trust", mac], timeout=5)
+    _run(["bluetoothctl", "connect", mac], timeout=20)
+    _, info = _run(["bluetoothctl", "info", mac], timeout=5)
+    ok = "Paired: yes" in (info or "")
+    log.info("bluetooth: pair %s", "ok" if ok else "failed")
+    return ok
+
+
 def controller_batteries():
     """Battery of controllers (and other wireless devices) the system reports."""
     found = []
@@ -1487,6 +1627,16 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
             return
 
+        if path == "/api/wifi":
+            nets = wifi_networks()
+            self.send_json({"ok": nets is not None, "networks": nets or []})
+            return
+
+        if path == "/api/bluetooth":
+            st = bluetooth_state()
+            self.send_json(dict(st or {"scanning": False, "devices": []}, ok=st is not None))
+            return
+
         if path == "/api/ui-theme":
             yeni_ok = os.path.isfile(os.path.join(self.server.root, "yeni", "index.html"))
             self.send_json({"ok": True, "theme": ui_theme(), "themes": list(UI_THEMES), "yeniInstalled": yeni_ok})
@@ -1576,6 +1726,21 @@ class Handler(BaseHTTPRequestHandler):
                 data = {}
             ok = set_ui_theme(data.get("theme") if isinstance(data, dict) else "")
             self.send_json({"ok": ok, "theme": ui_theme()})
+            return
+
+        if path in ("/api/wifi/connect", "/api/bluetooth/scan", "/api/bluetooth/pair"):
+            try:
+                data = json.loads(body.decode("utf-8") or "{}")
+            except ValueError:
+                data = {}
+            data = data if isinstance(data, dict) else {}
+            if path == "/api/wifi/connect":
+                ok, err = wifi_connect(data.get("ssid"), data.get("password") or "")
+                self.send_json({"ok": ok, "error": err})
+            elif path == "/api/bluetooth/scan":
+                self.send_json({"ok": bluetooth_scan()})
+            else:
+                self.send_json({"ok": bluetooth_pair(data.get("mac"))})
             return
 
         if path == "/api/game/resume":

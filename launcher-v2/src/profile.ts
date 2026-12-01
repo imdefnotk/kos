@@ -3,12 +3,15 @@
 // ([data-profile="..."]). The K. dot stays logo red in every profile.
 // Grafit is the default since round 13b (matches the logo and the black case).
 
-export type Profile = "mavi" | "kirmizi" | "grafit";
+export type Profile = "mavi" | "kirmizi" | "grafit" | "sade";
 
+// Sade (round 13c) is the flat look from the K.OS Home Lovable concept:
+// sharp corners, a white focus frame and logo-red marks instead of glows.
 export const PROFILES: { id: Profile; name: string }[] = [
   { id: "mavi", name: "Mavi" },
   { id: "kirmizi", name: "Kırmızı" },
   { id: "grafit", name: "Grafit" },
+  { id: "sade", name: "Sade" },
 ];
 
 const KEY = "kos.yeni.profile";

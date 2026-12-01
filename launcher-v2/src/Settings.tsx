@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { systemSample, type Game } from "./data";
 import { FocusButton, Icon, type IconName } from "./ui";
 import * as actions from "./actions";
 import { T } from "./strings";
-import { DEV } from "./dev";
+import { playSound } from "./sound";
 import { PROFILES, nextProfile, type Profile } from "./profile";
 
 const categories: { id: string; name: string; icon: IconName }[] = [
@@ -34,6 +34,7 @@ type Props = {
   onUiSounds: (on: boolean) => void;
   profile: Profile;
   onProfile: (profile: Profile) => void;
+  onConnect: (what: "wifi" | "bluetooth") => void;
 };
 let diagBusy = false;
 
@@ -57,11 +58,23 @@ export function SettingsView({
   onUiSounds,
   profile,
   onProfile,
+  onConnect,
 }: Props) {
   const [gameIndex, setGameIndex] = useState(0);
   const [mappings, setMappings] = useState<Record<number, boolean>>({});
   const game = games[gameIndex];
   const mapping = game ? (mappings[game.appid] ?? false) : false;
+  // Round 13c: the real A / B swap, read from the console for the chosen game
+  useEffect(() => {
+    if (!live || !game || category !== "controller") return;
+    let stop = false;
+    actions.abSwapped(game.appid).then((swapped) => {
+      if (!stop && swapped !== null) setMappings((previous) => ({ ...previous, [game.appid]: swapped }));
+    });
+    return () => {
+      stop = true;
+    };
+  }, [live, game?.appid, category]);
   return (
     <section className="content-page settings-page">
       <div className="page-heading">
@@ -115,18 +128,15 @@ export function SettingsView({
               {!online && (
                 <p className="settings-note">Çevrimdışı oyunlarına erişmeye devam edebilirsin.</p>
               )}
-              {(!live || DEV) && (
               <FocusButton
                 id="setting-network-first"
                 className="settings-action-row"
                 left="category-network"
-                data-sound="none"
-                onClick={() => notify(T.notWired, "error")}
+                onClick={() => onConnect("wifi")}
               >
                 <span>Wi-Fi ağlarını görüntüle</span>
                 <Icon name="chevron" />
               </FocusButton>
-              )}
               <div className="settings-info-row bluetooth-row">
                 <span>
                   <Icon name="bluetooth" />
@@ -134,18 +144,15 @@ export function SettingsView({
                 </span>
                 <span className="muted-text">Kablosuz aygıtlar</span>
               </div>
-              {(!live || DEV) && (
               <FocusButton
                 id="setting-bluetooth-pair"
                 className="settings-action-row"
                 left="category-network"
-                data-sound="none"
-                onClick={() => notify(T.notWired, "error")}
+                onClick={() => onConnect("bluetooth")}
               >
                 <span>Yeni aygıt eşleştir</span>
                 <Icon name="chevron" />
               </FocusButton>
-              )}
             </>
           )}
           {category === "sound" && (
@@ -304,9 +311,6 @@ export function SettingsView({
                   {battery === null ? T.noBattery : live ? T.battery(battery) : `Örnek pil: %${battery}`}
                 </strong>
               </div>
-              {/* Not connected to the console yet: developer mode only (round 13a) */}
-              {(!live || DEV) && (
-                <>
               <h3 className="settings-subheading">Oyuna özel tuş eşleme</h3>
               <FocusButton
                 id="setting-controller-first"
@@ -327,11 +331,17 @@ export function SettingsView({
                   className="settings-action-row"
                   left="category-controller"
                   data-sound={live ? "none" : undefined}
-                  onClick={() =>
-                    live
-                      ? notify(T.notWired, "error")
-                      : setMappings((previous) => ({ ...previous, [game.appid]: !mapping }))
-                  }
+                  onClick={async () => {
+                    if (!live) {
+                      setMappings((previous) => ({ ...previous, [game.appid]: !mapping }));
+                      return;
+                    }
+                    const result = await actions.toggleAbSwap(game.appid);
+                    if (result.ok) {
+                      setMappings((previous) => ({ ...previous, [game.appid]: !mapping }));
+                      playSound(mapping ? "toggle-off" : "toggle-on");
+                    } else notify(result.error === "keyboard" ? T.abKeyboard : T.abFailed, "error");
+                  }}
                 >
                   <span>A / B tuş düzeni</span>
                   <strong>{mapping ? "A: Geri, B: Seç" : "A: Seç, B: Geri"}</strong>
@@ -353,13 +363,7 @@ export function SettingsView({
                   <b className="pad-key">Y</b>Bağlam
                 </span>
               </div>
-                </>
-              )}
-              <p className="settings-note">
-                Bu oyuna özel bir örnek eşlemedir. K.OS gezinmesi değişmez.
-                <br />
-                Kalıcı eşleme için sistem bağlantısı gerekir.
-              </p>
+              <p className="settings-note">{live ? T.abNote : T.abSample}</p>
             </>
           )}
           {category === "power" && (

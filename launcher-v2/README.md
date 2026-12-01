@@ -21,7 +21,7 @@ Nothing to build by hand. The image build (Containerfile, stage `ui`) runs
   (`none`: its click plays it).
 - Design (29 Nov concept, https://claude.ai/artifact/3N5Sj2B7y5L5XmDNsfYg6X):
   `src/yeni.css` (loaded after `index.css`) holds the color profiles
-  (`data-profile` = mavi, kirmizi, grafit; `src/profile.ts`, chosen in
+  (`data-profile` = mavi, kirmizi, grafit, sade; `src/profile.ts`, chosen in
   Ayarlar > Ekran > Renk profili), the cinematic Home, the K. Core and the
   Quick Menu. The K. dot is always the logo red #E5322D.
 - Quick Menu: `menu.html` + `src/QuickMenu.tsx`. The helper sends the shell's
@@ -33,8 +33,14 @@ Nothing to build by hand. The image build (Containerfile, stage `ui`) runs
 
 Round 1 wired: games (play, back to game, close), apps, power including
 Windows'a Geç, volume and sound output, the theme switch, UI sounds switch.
-Not wired yet (shows "Henüz bağlı değil"): Wi-Fi list, Bluetooth pairing,
-button mapping, the Son kare card, store installs.
+Round 13b: the Son kare card. Round 13c: Wi-Fi list and connect (with a
+controller keyboard for the password, `src/connect.tsx`, helper: nmcli),
+Bluetooth search and pairing (helper: bluetoothctl), the A / B swap per game
+(helper: /api/controller). Store installs need nothing: every app ships in the
+image, so the store only opens them.
+- Sade profile (round 13c): the flat look of the K.OS Home Lovable concept
+  (sharp corners, white focus frame, red marks). Its "crimson" was swapped for
+  the logo red, and Yeni's TV-sized text and no-wrap navigation were kept.
 
 ## Working on it
 

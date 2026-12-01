@@ -148,3 +148,66 @@ export async function latestShot(): Promise<number> {
     return 0;
   }
 }
+
+// Round 13c: Wi-Fi, Bluetooth and the A / B swap (helper: nmcli, bluetoothctl)
+async function getJson<T>(path: string): Promise<T | null> {
+  try {
+    const response = await fetch(path, { cache: "no-store" });
+    const data = await response.json();
+    return data.ok ? (data as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+export type WifiNetwork = { ssid: string; signal: number; secure: boolean; current: boolean; known: boolean };
+export async function wifiList() {
+  return (await getJson<{ networks: WifiNetwork[] }>("/api/wifi"))?.networks ?? null;
+}
+// error "password": a password is needed (or the one given was wrong)
+export function wifiConnect(ssid: string, password = "") {
+  return post("/api/wifi/connect", { ssid, password }, 80000); // helper: up to 20 + 45 + 10 s
+}
+
+export type BtDevice = { mac: string; name: string; paired: boolean; connected: boolean };
+export function btList() {
+  return getJson<{ scanning: boolean; devices: BtDevice[] }>("/api/bluetooth");
+}
+export function btScan() {
+  return post("/api/bluetooth/scan", {});
+}
+export function btPair(mac: string) {
+  return post("/api/bluetooth/pair", { mac }, 70000);
+}
+
+// A / B swap per game: the game's own layout (or the standard one) with the A
+// and B buttons traded. Swapping back to the plain standard layout removes it.
+type Layout = { buttons: Record<string, { tap: string; hold: string | null }>; leftStick: string; rightStick: string };
+type ControllerInfo = {
+  config: { games: Record<string, { mode: string; layout?: Layout }> };
+  presets: { standard: Layout };
+};
+export async function abSwapped(appid: number) {
+  const info = await getJson<ControllerInfo>("/api/controller");
+  if (!info) return null;
+  const game = info.config.games[String(appid)];
+  return game?.mode === "custom" && game.layout?.buttons.A?.tap === "pad:B";
+}
+export async function toggleAbSwap(appid: number): Promise<Result> {
+  const info = await getJson<ControllerInfo>("/api/controller");
+  if (!info) return { ok: false, error: "helper" };
+  const game = info.config.games[String(appid)];
+  // A keyboard layout (chosen in Klasik) is left alone, not silently replaced
+  if (game?.mode === "keyboard") return { ok: false, error: "keyboard" };
+  const base: Layout = JSON.parse(
+    JSON.stringify(game?.mode === "custom" && game.layout ? game.layout : info.presets.standard),
+  );
+  const a = base.buttons.A.tap || "pad:A";
+  const b = base.buttons.B.tap || "pad:B";
+  base.buttons.A.tap = b === "pad:A" ? "" : b;
+  base.buttons.B.tap = a === "pad:B" ? "" : a;
+  const plain = JSON.stringify(base) === JSON.stringify(info.presets.standard);
+  return post("/api/controller", {
+    games: { [appid]: plain ? null : { mode: "custom", layout: base } },
+  });
+}
