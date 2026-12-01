@@ -762,6 +762,11 @@
   pointer-events: none;
 }
 .k-dock-app.is-selected .k-dock-label { opacity: 1; }
+/* Round 15b: the end apps' names line up with the icon's outer edge, so they
+   never run past the dock (src/dock.ts dockHold measures the same way) */
+.k-dock-app:first-of-type .k-dock-label { left: 0; translate: 0 0; }
+.k-dock-app:last-of-type .k-dock-label { left: auto; right: 0; translate: 0 0; }
+.k-dock-app:only-of-type .k-dock-label { left: 50%; right: auto; translate: -50% 0; }
 
 /* Eyebrow: bigger, and no dot unless the game is running */
 .k-eyebrow { font-size: 1.5rem; text-transform: uppercase; }
@@ -977,31 +982,37 @@
 }
 .k-plate.is-on { opacity: 1; }
 
-/* --- App dock: the bar itself grows upward to hold the lifted app, so the
-   chosen icon never sticks out of a still bar. Only the bar's backdrop moves
-   (an absolutely placed layer), so nothing else on the page is laid out again. */
+/* --- App dock (round 15b): its outline is one SVG path (src/dock.ts). The
+   top edge rises in a smooth hill around the chosen app, so the grown icon,
+   its name and its focus frame always sit inside the border, and the hill
+   glides when the choice moves. Only the path changes: nothing else on the
+   page is laid out again. No backdrop blur (it cannot follow the shape): a
+   denser fill instead. */
 .k-dock {
   position: relative;
   isolation: isolate;
   height: 14.1rem;
   align-items: flex-end;
-  padding: 0 1.5rem 1.5rem;
+  padding: 0 2.4rem 1.5rem; /* DOCK.pad in dock.ts */
   background: none;
-  border-color: transparent;
+  border: 0; /* the box must be exactly the path's 14.1rem (no squash) */
   backdrop-filter: none;
 }
-.k-dock::before {
-  content: "";
+.k-dock-shape {
   position: absolute;
-  inset: 5.2rem 0 0; /* resting: the old 8.9rem bar at the bottom */
+  inset: 0;
+  width: 100%;
+  height: 100%;
   z-index: -2;
-  border-radius: 2.6rem;
-  background: var(--k-glass);
-  border: 0.1rem solid var(--k-line);
-  backdrop-filter: blur(2.4rem);
-  transition: top var(--k-glide) var(--k-ease);
+  overflow: visible;
+  pointer-events: none;
 }
-.k-dock.is-active::before { top: 0; }
+.k-dock-shape path {
+  fill: color-mix(in srgb, var(--k-panel) 84%, transparent);
+  stroke: var(--k-line);
+  stroke-width: 0.1;
+  transition: d var(--k-glide) var(--k-ease);
+}
 .k-dock-app { transform-origin: 50% 100%; }
 .k-dock-app.is-selected { translate: 0 -1rem; }
 .k-dock-plate {
@@ -1010,8 +1021,8 @@
   bottom: 1.7rem;
   width: 9.7rem;
   height: 9.7rem;
-  /* centre of the first app: padding 1.5rem + half an app 2.95rem */
-  margin-left: calc(4.45rem - 4.85rem);
+  /* centre of the first app: padding 2.4rem + half an app 2.95rem */
+  margin-left: calc(5.35rem - 4.85rem);
   translate: calc(var(--i, 0) * 7.9rem) 0; /* one app 5.9rem + gap 2rem */
   border-radius: 2.6rem;
   background: rgba(255, 255, 255, 0.06);
@@ -1128,11 +1139,10 @@
   border-radius: 0;
   background: var(--k-red);
 }
-[data-profile="sade"] .k-dock::before { border-radius: 0.8rem; }
 [data-profile="sade"] .k-dock-plate { border-radius: 0.4rem; }
 
 @media (prefers-reduced-motion: reduce) {
-  .k-plate, .k-dock-plate, .k-dock::before, .qm-sheet { transition: none; }
+  .k-plate, .k-dock-plate, .k-dock-shape path, .qm-sheet { transition: none; }
   .k-launching-art > .art, .app-world .k-monogram,
   .kos-shell.k-return .world, .kos-shell.k-return .topbar, .kos-shell.k-return .k-hero > *,
   .kos-shell.k-return .k-rail, .kos-shell.k-return .k-status,

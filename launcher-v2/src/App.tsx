@@ -11,6 +11,7 @@ import { DevOverlay } from "./DevOverlay";
 import { readProfile, saveProfile, type Profile } from "./profile";
 import { BluetoothPanel, WifiPanel, dialogBack } from "./connect";
 import { APP_SWATCH, NEUTRAL, paletteVars, swatchOf } from "./palette";
+import { DOCK, dockPath, dockWidth } from "./dock";
 import {
   AppMark,
   Art,
@@ -223,6 +224,14 @@ export default function App() {
     const timer = window.setTimeout(() => setArtGame(heroGame), artGame ? 140 : 0);
     return () => window.clearTimeout(timer);
   }, [heroGame?.appid]);
+  // Round 15b: the chosen app's name, measured (rem, grown), so the dock's
+  // hill is wide enough to hold it
+  const [dockLabel, setDockLabel] = useState(0);
+  useLayoutEffect(() => {
+    const label = document.querySelector<HTMLElement>(".k-dock-app.is-selected .k-dock-label");
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 1;
+    setDockLabel(label ? (label.offsetWidth / rem) * DOCK.grown : 0);
+  }, [homeIndex, apps.length]);
   // Round 15, Sahne: the colors follow the game picture on screen (or the
   // chosen app). Picked after the picture settles, so quick presses through
   // the rail never flicker the colors.
@@ -1006,7 +1015,25 @@ export default function App() {
                     role="group"
                     aria-label="Uygulamalar"
                   >
-                    {/* Round 14: the bar grows to hold the chosen app; a plate glides under it */}
+                    {/* Round 15b: the outline rises around the chosen app and glides with it */}
+                    <svg
+                      className="k-dock-shape"
+                      viewBox={`0 0 ${dockWidth(apps.length)} ${DOCK.height}`}
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                    >
+                      <path
+                        style={
+                          {
+                            d: `path("${dockPath(
+                              apps.length,
+                              homeIndex >= homeGames.length ? homeIndex - homeGames.length : -1,
+                              dockLabel,
+                            )}")`,
+                          } as CSSProperties
+                        }
+                      />
+                    </svg>
                     <span
                       className="k-dock-plate"
                       style={{ "--i": Math.max(0, homeIndex - homeGames.length) } as CSSProperties}
