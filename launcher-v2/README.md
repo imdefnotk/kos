@@ -76,3 +76,4 @@ npm test
 - [Quarter screen bug and the theme picker](notes/2026-12-02-quarter-screen-and-theme-picker.md): why Klasik opened a quarter off on a 1440p TV, and the round 16 Ayarlar > Ekran choices.
 - [Profile menu, name and photo](notes/2026-12-02-profile-menu.md): the round 17 dropdown and Profil dialog, and where the avatars live.
 - [K.OS keyboard, YouTube, Xbox Bulut out](notes/2026-12-02-keyboard-and-youtube.md): which keyboard shows where, how its keys reach a web app, the YouTube TV screen (round 18).
+- [Breathing dot, TV text size, layout check](notes/2026-12-03-dot-text-size-layout.md): rounds 19 to 20 and the screen size check.
