@@ -19,6 +19,8 @@
 //       KOS Resume Game  the game or app behind K.OS Home back to the front
 //       KOS Toggle Home  K.OS Home, or back to the game if K.OS Home is in front
 //                        (used by kos-input only when the K.OS Home shell is not running)
+//       KOS Keyboard On  the K.OS keyboard (Quick Menu window, never focused) shows
+//                        over a full screen web app (see keyboardOn)
 //  6. The Quick Menu ("K.OS Hızlı Menü", Xbox button tap) stays on top of
 //     everything; when it closes, the game or app it covered is in front again.
 //
@@ -257,11 +259,43 @@ function setupMenu(w) {
 // shell has already put the game in front (K.OS Home flashing behind the
 // Quick Menu was this line activating it).
 function leaveMenu() {
+    keyboardOff();
     var back = menuPrev;
     menuPrev = null;
     if (back && !back.deleted && !back.minimized && !isHome(back)) {
         workspace.activeWindow = back;
     }
+}
+
+// The K.OS keyboard is the Quick Menu window shown without the focus, so the
+// web app keeps it and gets the keys. But KWin puts the full screen window
+// that has the focus above every "keep above" window: Chrome covered the
+// keyboard. "Keep below" outranks that, so the app and K.OS Home behind it
+// drop one layer while the keyboard is up (same order between them).
+var keptBelow = [];
+
+function keyboardOn() {
+    keyboardOff();
+    var app = topApp(null) || (lastApp && !lastApp.deleted ? lastApp : null);
+    [homeWindow(), app].forEach(function (w) {
+        if (w && !w.keepBelow) {
+            w.keepBelow = true;
+            keptBelow.push(w);
+        }
+    });
+    if (app) {
+        workspace.activeWindow = app;
+    }
+}
+
+function keyboardOff() {
+    var list = keptBelow;
+    keptBelow = [];
+    list.forEach(function (w) {
+        if (!w.deleted) {
+            w.keepBelow = false;
+        }
+    });
 }
 
 function onWindowAdded(w) {
@@ -336,6 +370,7 @@ workspace.windowAdded.connect(onWindowAdded);
 registerShortcut("KOS Show Home", "K.OS: K.OS Home'u öne getir", "", showHome);
 registerShortcut("KOS Resume Game", "K.OS: Oyuna dön", "", resumeGame);
 registerShortcut("KOS Toggle Home", "K.OS: K.OS Home / oyun", "", toggleHome);
+registerShortcut("KOS Keyboard On", "K.OS: K.OS klavyesi web uygulamasının üstünde", "", keyboardOn);
 workspace.windowRemoved.connect(onWindowRemoved);
 
 // Windows that were already open when the script started (for example after an update)

@@ -763,7 +763,6 @@ function showKeyboard() {
   // Only the Yeni Quick Menu has the keyboard. The Klasik one would hide itself
   // and leave the controller stuck on an invisible window.
   if (!isYeniUrl(menuWin.webContents.getURL())) { return; }
-  const fromMenu = menuOpen && !keyboardMode;
   hideToken += 1;
   keyboardMode = true;
   menuOverHome = false;
@@ -778,8 +777,9 @@ function showKeyboard() {
     menuWin.setFocusable(false);
     if (!menuWin.isVisible()) { menuWin.showInactive(); }
     if (!menuWin.isFullScreen()) { menuWin.setFullScreen(true); }
-    // Opened from the Quick Menu, which had the focus: hand it back to the app
-    if (fromMenu) { kwinAction('KOS Resume Game'); }
+    // Keeps the keyboard above the full screen app and gives the app the focus
+    // (opened from the Quick Menu, the menu had it). Undone when it hides.
+    kwinAction('KOS Keyboard On');
   }
   padReset();
   tellInput('menu-open');

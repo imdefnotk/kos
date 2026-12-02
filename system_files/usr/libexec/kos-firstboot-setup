@@ -44,6 +44,7 @@ rm -f "${APPS_DIR}/kos-gamepass.desktop"
 write_launcher kos-youtube.desktop "YouTube" "/usr/bin/kos-webapp tv https://www.youtube.com/tv youtube" "${ART}/youtube/icon.png" "AudioVideo;Video;"
 write_launcher kos-netflix.desktop  "Netflix"         "/usr/bin/kos-webapp app https://www.netflix.com netflix" "${ART}/netflix/icon.png" "AudioVideo;"
 write_launcher kos-hbo.desktop      "HBO Max"         "/usr/bin/kos-webapp app https://www.hbomax.com hbomax" "${ART}/hbomax/icon.png" "AudioVideo;"
+write_launcher kos-spotify.desktop  "Spotify"         "/usr/bin/kos-webapp app https://open.spotify.com spotify" "${ART}/spotify/icon.png" "AudioVideo;Audio;"
 write_launcher kos-browser.desktop  "İnternet"        "/usr/bin/kos-webapp browser https://www.google.com browser" "${ART}/browser/icon.png" "Network;WebBrowser;"
 
 # Every flavor except the old Gaming Mode test images ("...-deck") uses the

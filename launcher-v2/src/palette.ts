@@ -10,6 +10,7 @@ export const APP_SWATCH: Record<string, Swatch> = {
   netflix: { h: 356, s: 0.75 },
   hbo: { h: 262, s: 0.6 },
   youtube: { h: 8, s: 0.8 },
+  spotify: { h: 142, s: 0.6 },
   browser: { h: 214, s: 0.65 },
   steam: { h: 208, s: 0.5 },
   windows: { h: 204, s: 0.7 },

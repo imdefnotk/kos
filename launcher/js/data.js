@@ -105,6 +105,11 @@ window.KOS_DATA = {
       desc: 'Videolar, televizyondaki gibi. Kumandayla kullanılır.'
     },
     {
+      id: 'spotify', name: 'Spotify', url: 'https://open.spotify.com', net: true,
+      color: '#1D6B3A', icon: 'play',
+      desc: 'Müzik ve podcast\'ler. Tam ekran açılır, kumandayla kullanılır.'
+    },
+    {
       id: 'browser', name: 'İnternet', url: 'https://www.google.com', net: true,
       color: '#1F3A8A', icon: 'globe',
       desc: 'Tam ekran internet tarayıcısı.'

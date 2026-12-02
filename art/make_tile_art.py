@@ -10,7 +10,7 @@ Creates, for every tile, the four images Steam uses:
 Output goes to system_files/usr/share/kos/artwork/<key>/
 Run:  python3 art/make_tile_art.py [path/to/BoldFont.ttf] [path/to/RegularFont.ttf]
 
-Design rules: our own K.OS look only. No Netflix, HBO, YouTube, Xbox or Microsoft logos.
+Design rules: our own K.OS look only. No Netflix, HBO, YouTube, Spotify, Xbox or Microsoft logos.
 """
 import math
 import os
@@ -34,6 +34,7 @@ TILES = [
     ("netflix", "Netflix", "Film ve diziler", (230, 70, 70), (90, 15, 25), "play"),
     ("hbomax", "HBO Max", "Film ve diziler", (150, 90, 255), (45, 20, 100), "play"),
     ("youtube", "YouTube", "Videolar, TV ekranında", (255, 128, 64), (112, 42, 16), "tv"),
+    ("spotify", "Spotify", "Müzik ve podcast'ler", (60, 210, 120), (12, 72, 40), "note"),
     ("browser", "İnternet", "Web'de gezin", (40, 190, 230), (10, 60, 90), "globe"),
 ]
 
@@ -103,6 +104,16 @@ def draw_symbol(d, kind, cx, cy, s, col):
             y = cy + r * f
             half = math.sqrt(max(0.0, 1 - f * f)) * r
             d.line([(cx - half, y), (cx + half, y)], fill=white, width=max(1, lw // 2))
+    elif kind == "note":
+        # two beamed music notes: a generic sign, never the Spotify mark
+        r = s * 0.42
+        head = r * 0.3
+        for x in (cx - r * 0.55, cx + r * 0.55):
+            y = cy + r * (0.62 if x < cx else 0.42)
+            d.ellipse([x - head * 1.25, y - head, x + head * 0.75, y + head * 0.8], fill=white)
+            d.line([(x + head * 0.6, y), (x + head * 0.6, cy - r * (0.62 if x < cx else 0.82))], fill=white, width=lw)
+        d.polygon([(cx - r * 0.55 + head * 0.6 - lw / 2, cy - r * 0.62), (cx + r * 0.55 + head * 0.6 + lw / 2, cy - r * 0.82),
+                   (cx + r * 0.55 + head * 0.6 + lw / 2, cy - r * 0.6), (cx - r * 0.55 + head * 0.6 - lw / 2, cy - r * 0.4)], fill=white)
     elif kind == "swap":
         r = s * 0.42
         # two arrows: right on top, left on bottom

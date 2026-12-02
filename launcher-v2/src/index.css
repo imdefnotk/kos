@@ -601,6 +601,9 @@
 .app-youtube {
   color: #ff8a80;
 }
+.app-spotify {
+  color: #7ee0a1;
+}
 .app-mark > .icon {
   width: 4.8rem;
   height: 4.8rem;
@@ -1252,6 +1255,9 @@
 }
 .store-youtube .store-art {
   background: linear-gradient(135deg, #3c2626, #261a1a);
+}
+.store-spotify .store-art {
+  background: linear-gradient(135deg, #243a2c, #19261e);
 }
 .store-browser .store-art {
   background: linear-gradient(135deg, #26333c, #1b232e);

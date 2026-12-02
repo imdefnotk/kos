@@ -11,6 +11,7 @@ const APP_IDS: Record<string, string> = {
   netflix: "netflix",
   hbo: "hbomax",
   youtube: "youtube",
+  spotify: "spotify",
   browser: "browser",
   steam: "steam",
 };

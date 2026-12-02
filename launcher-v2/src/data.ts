@@ -108,6 +108,15 @@ export const apps = [
     needsNet: true,
   },
   {
+    id: "spotify",
+    name: "Spotify",
+    mark: "",
+    kind: "spotify",
+    installed: true,
+    description: "Müzik ve podcast'ler, salonda.",
+    needsNet: true,
+  },
+  {
     id: "browser",
     name: "İnternet",
     mark: "",

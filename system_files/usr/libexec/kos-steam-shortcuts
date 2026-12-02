@@ -33,6 +33,7 @@ KOS_TILES = [
     ("youtube", "YouTube", "/usr/bin/kos-webapp", "tv https://www.youtube.com/tv youtube", []),
     ("netflix", "Netflix", "/usr/bin/kos-webapp", "app https://www.netflix.com netflix", ["Netflix"]),
     ("hbomax", "HBO Max", "/usr/bin/kos-webapp", "app https://www.hbomax.com hbomax", ["HBO Max"]),
+    ("spotify", "Spotify", "/usr/bin/kos-webapp", "app https://open.spotify.com spotify", []),
     ("browser", "İnternet", "/usr/bin/kos-webapp", "browser https://www.google.com browser", ["Web Browser"]),
 ]
 

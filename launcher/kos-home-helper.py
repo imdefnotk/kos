@@ -12,7 +12,7 @@ what a web page cannot do on its own:
   - hands out Steam's cover art from the drive (falls back to Steam's web
     servers when a picture is missing)
   - starts a Steam game when you press Oyna
-  - on K.OS: opens the K.OS apps (Netflix, HBO Max, YouTube,
+  - on K.OS: opens the K.OS apps (Netflix, HBO Max, YouTube, Spotify,
     Internet, Steam, Windows'a Gec)
   - tells the launcher which games are controller friendly (from Steam's own
     game info cache, or the Steam store when that is missing)
@@ -63,6 +63,7 @@ LINUX_APPS = {
     "hbomax": ["/usr/bin/kos-webapp", "app", "https://www.hbomax.com", "hbomax"],
     # Xbox Bulut Oyun (xcloud) is out for now (round 18)
     "youtube": ["/usr/bin/kos-webapp", "tv", "https://www.youtube.com/tv", "youtube"],
+    "spotify": ["/usr/bin/kos-webapp", "app", "https://open.spotify.com", "spotify"],
     "browser": ["/usr/bin/kos-webapp", "browser", "https://www.google.com", "browser"],
     "steam": ["steam", "steam://open/bigpicture"],
     "windows": ["/usr/bin/kos-boot-windows"],
@@ -1501,7 +1502,7 @@ def open_app(app_id):
     return True, None
 
 
-WEBAPP_NAMES = {"netflix": "Netflix", "hbomax": "HBO Max", "youtube": "YouTube", "browser": "İnternet"}
+WEBAPP_NAMES = {"netflix": "Netflix", "hbomax": "HBO Max", "youtube": "YouTube", "spotify": "Spotify", "browser": "İnternet"}
 WEBAPPS = {}
 WEBAPPS_LOCK = threading.Lock()
 
