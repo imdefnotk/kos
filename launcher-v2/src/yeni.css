@@ -1312,3 +1312,29 @@
 /* "Yüklü" is plain status text, not a badge */
 .store-art > span:last-child:not(.app-mark) { font-size: 1.05rem; border: 0; padding: 0; color: rgba(255, 255, 255, 0.55); }
 .store-note { font-size: 1.3rem; }
+
+/* ================= Round 16: theme changes glide =================
+   A Renk profili pick cross-fades the whole screen (App.tsx setProfile), and
+   Yeni <-> Klasik cross-fades across the page change (Klasik's kos.css opts
+   in too). Without support or with reduced motion: a plain cut, as before. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-old(root),
+  ::view-transition-new(root) { animation-duration: 450ms; animation-timing-function: var(--k-ease); }
+}
+
+/* Ayarlar > Ekran: Arayüz and Renk profili as side-by-side choices */
+.settings-content > h2 + .settings-subheading { margin-top: 0; }
+.settings-choices { display: flex; gap: 1rem; }
+.settings-choice {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 5rem;
+  padding-block: 1rem;
+  justify-content: center;
+  gap: 0.8rem;
+  margin-top: 0;
+  white-space: nowrap;
+}
+.settings-choice > .k-swatch { margin-right: 0; flex: none; }
+.settings-choice[aria-pressed="true"] { border-color: color-mix(in srgb, var(--k-accent) 55%, transparent); }

@@ -4,7 +4,7 @@ import { FocusButton, Icon, type IconName } from "./ui";
 import * as actions from "./actions";
 import { T } from "./strings";
 import { playSound } from "./sound";
-import { PROFILES, nextProfile, type Profile } from "./profile";
+import { PROFILES, type Profile } from "./profile";
 
 const categories: { id: string; name: string; icon: IconName }[] = [
   { id: "network", name: "İnternet ve Bluetooth", icon: "wifi" },
@@ -231,40 +231,52 @@ export function SettingsView({
           )}
           {category === "display" && (
             <>
-              <FocusButton
-                id="setting-display-first"
-                className="settings-action-row"
-                left="category-display"
-                onClick={async () => {
-                  if (!live) {
-                    notify(T.notWired, "error");
-                    return;
-                  }
-                  notify(T.themeSwitching);
-                  const result = await actions.setUiTheme("klasik");
-                  if (!result.ok) notify(T.themeFailed, "error");
-                }}
-              >
-                <span>
+              {/* Round 16: every choice in view, side by side (like Klasik's Arayüz
+                  buttons), no more press-to-cycle */}
+              <h3 className="settings-subheading">{T.themeLabel}</h3>
+              <div className="settings-choices" role="group" aria-label={T.themeLabel}>
+              {(["yeni", "klasik"] as const).map((id, index) => (
+                <FocusButton
+                  id={index ? "setting-theme-klasik" : "setting-display-first"}
+                  key={id}
+                  className="settings-action-row settings-choice"
+                  left={index ? undefined : "category-display"}
+                  aria-pressed={id === "yeni"}
+                  onClick={async () => {
+                    if (id === "yeni") return; // already here
+                    if (!live) {
+                      notify(T.notWired, "error");
+                      return;
+                    }
+                    notify(T.themeSwitching);
+                    const result = await actions.setUiTheme("klasik");
+                    if (!result.ok) notify(T.themeFailed, "error");
+                  }}
+                >
                   <Icon name="screen" />
-                  {T.themeLabel}: {T.themeYeni}
-                  <small className="muted-text"> {T.themeHint}</small>
-                </span>
-                <strong>{T.themeKlasik}</strong>
-              </FocusButton>
-              <FocusButton
-                id="setting-profile"
-                className="settings-action-row"
-                left="category-display"
-                onClick={() => onProfile(nextProfile(profile))}
-              >
-                <span>
-                  <span className="k-swatch" aria-hidden="true" />
-                  Renk profili
-                  <small className="muted-text"> Değiştirmek için seç</small>
-                </span>
-                <strong>{PROFILES.find((item) => item.id === profile)?.name}</strong>
-              </FocusButton>
+                  {id === "yeni" ? T.themeYeni : T.themeKlasik}
+                  {id === "yeni" && <Icon name="check" />}
+                </FocusButton>
+              ))}
+              </div>
+              <h3 className="settings-subheading">Renk profili</h3>
+              <div className="settings-choices" role="group" aria-label="Renk profili">
+              {PROFILES.map((item, index) => (
+                <FocusButton
+                  id={`setting-profile-${item.id}`}
+                  key={item.id}
+                  className="settings-action-row settings-choice"
+                  left={index ? undefined : "category-display"}
+                  aria-pressed={profile === item.id}
+                  onClick={() => onProfile(item.id)}
+                >
+                  {/* data-profile gives the dot that profile's own accent */}
+                  <span className="k-swatch" data-profile={item.id} aria-hidden="true" />
+                  {item.name}
+                  {profile === item.id && <Icon name="check" />}
+                </FocusButton>
+              ))}
+              </div>
               <div className="settings-info-row">
                 <span>Çözünürlük</span>
                 <strong>
@@ -279,20 +291,8 @@ export function SettingsView({
                 <span>Güvenli ekran alanı</span>
                 <strong>%5</strong>
               </div>
-              <FocusButton
-                id="setting-display-scale"
-                className="settings-action-row"
-                left="category-display"
-                onClick={() =>
-                  notify("Ekran ayarları otomatik. İçerik ekranın güvenli alanında gösteriliyor.")
-                }
-              >
-                <span>
-                  <Icon name="screen" />
-                  Otomatik ekran ölçekleme
-                </span>
-                <Icon name="check" />
-              </FocusButton>
+              {/* Round 16: the "Otomatik ekran ölçekleme" row (it only showed a
+                  toast) made room for the choices; the note below says the same */}
               <p className="settings-note">
                 K.OS, 1440p ve 4K ekranlarda aynı oranları korur.
                 <br />

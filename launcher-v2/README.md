@@ -69,4 +69,8 @@ npm run build    # type check + build into dist/
 npm test
 ```
 
-`INTEGRATION.md` is Figma Make's original note (Turkish).
+[INTEGRATION.md](INTEGRATION.md) is Figma Make's original note (Turkish).
+
+## Notes
+
+- [Quarter screen bug and the theme picker](notes/2026-12-02-quarter-screen-and-theme-picker.md): why Klasik opened a quarter off on a 1440p TV, and the round 16 Ayarlar > Ekran choices.

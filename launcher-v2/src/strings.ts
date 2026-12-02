@@ -48,7 +48,6 @@ export const T = {
   themeLabel: "Arayüz",
   themeYeni: "Yeni",
   themeKlasik: "Klasik",
-  themeHint: "Klasik görünüme geçmek için seç",
   themeSwitching: "Klasik arayüz açılıyor...",
   themeFailed: "Arayüz değiştirilemedi.",
   uiSounds: "Arayüz sesleri",

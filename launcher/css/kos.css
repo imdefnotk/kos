@@ -33,6 +33,9 @@ h1, p { margin: 0; }
   top: 50%;
   width: 1920px;
   height: 1080px;
+  /* Centered here too, not only in fit(): if app.js ever fails to run, the
+     screen stays whole instead of a quarter off (2026-12-02, 1440p) */
+  transform: translate(-50%, -50%);
   transform-origin: center center;
   overflow: hidden;
   background: var(--ground);
@@ -572,3 +575,10 @@ html.kos-nocursor, html.kos-nocursor * { cursor: none !important; }
 .stage.idle .logo-dot { animation: kos-idle-breathe 3.2s ease-in-out infinite; }
 @keyframes kos-idle-breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 .stage.idle .waves { opacity: 0.4; }
+
+/* Round 16: Yeni <-> Klasik cross-fades across the page change (yeni.css too) */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-old(root),
+  ::view-transition-new(root) { animation-duration: 450ms; }
+}

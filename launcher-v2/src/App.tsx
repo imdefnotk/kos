@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { flushSync } from "react-dom";
 import { games as sampleGames, apps as sampleApps, quickMenuData, systemSample, type Game } from "./data";
 import * as actions from "./actions";
 import { useNavigation, rememberFocus, rememberedFocus, bump } from "./navigation";
@@ -123,8 +124,18 @@ export default function App() {
   // Color profile (Ayarlar > Ekran): mavi, kirmizi or grafit, shared with the Quick Menu
   const [profile, setProfileState] = useState(readProfile);
   const setProfile = (next: Profile) => {
+    if (next === profile) return;
     saveProfile(next);
-    setProfileState(next);
+    // Round 16: the whole screen cross-fades to the new profile (yeni.css,
+    // ::view-transition), instead of every color snapping at once
+    const swap = () =>
+      flushSync(() => {
+        document.documentElement.dataset.profile = next;
+        setProfileState(next);
+      });
+    if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      document.startViewTransition(swap);
+    else swap();
   };
   useEffect(() => {
     document.documentElement.dataset.profile = profile;

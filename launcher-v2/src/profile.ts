@@ -42,8 +42,3 @@ export function saveProfile(profile: Profile) {
     // storage unavailable: the choice lasts until the page reloads
   }
 }
-
-export function nextProfile(profile: Profile): Profile {
-  const index = PROFILES.findIndex((item) => item.id === profile);
-  return PROFILES[(index + 1) % PROFILES.length].id;
-}
