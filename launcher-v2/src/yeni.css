@@ -980,22 +980,22 @@
   font-size: 1.05rem;
   font-weight: 800;
 }
-/* the controller cursor: accent key, a lift and a glow, never lost */
+/* the controller cursor, same as everywhere in K.OS (round 20): the accent
+   frame, its glow and a small lift; the key itself only gets a little lighter */
 .osk-key.is-focused {
   z-index: 1;
-  background: var(--k-accent);
-  color: var(--k-accent-ink);
-  box-shadow: 0 0 0 0.25rem var(--k-accent), 0 0 2.4rem var(--k-glow), 0 1rem 2rem rgb(0 0 0 / 0.35);
+  outline: 0.2rem solid var(--k-accent);
+  outline-offset: 0.3rem;
+  color: var(--k-text);
+  box-shadow: 0 0.8rem 3rem var(--k-glow);
   transform: scale(1.04);
 }
-.osk-key.is-focused .osk-corner { color: inherit; opacity: 0.65; }
+.osk-key.is-focused:not(.is-on):not(.is-primary) { background: color-mix(in srgb, var(--k-soft) 14%, var(--k-panel-2)); }
 .osk-key.is-on { background: color-mix(in srgb, var(--k-accent) 40%, var(--k-panel)); color: var(--k-soft); }
-.osk-key.is-on.is-focused { background: var(--k-accent); color: var(--k-accent-ink); }
 .osk-key.is-pressed { transform: scale(0.94); transition-duration: 60ms; }
 .osk-key:disabled { opacity: 0.3; cursor: default; }
 [data-profile="sade"] .osk-key,
 [data-profile="sade"] .osk-field { border-radius: 0.4rem; }
-[data-profile="sade"] .osk-key.is-focused { background: var(--k-soft); color: var(--k-base); box-shadow: 0 0 0 0.25rem #fff; }
 @media (prefers-reduced-motion: reduce) {
   .osk-caret { animation: none; }
   .osk-key { transition: none; }
@@ -1370,6 +1370,17 @@
 .eyebrow { font-size: 1.2rem; }
 .store-meta h2 { font-size: 1.95rem; }
 .store-meta p { font-size: 1.35rem; }
+/* Round 20: the Home screen too. It still had 9 to 14 px at 1080p (profile
+   button, LB / RB, dock label, tile names, hint bar). Floor now: about 17 px
+   for words, 13 px for the button badges. */
+.profile-button > span:nth-child(2) { font-size: 1.85rem; }
+.profile-button small { font-size: 1.45rem; }
+.shoulder-hint { font-size: 1.35rem; }
+.k-dock-label { font-size: 1.6rem; }
+.art-fallback > strong { font-size: 1.45rem; } /* only when a game has no picture; small tiles */
+.hint-bar { font-size: 1.7rem; }
+.pad-key { width: 2.6rem; height: 2.6rem; font-size: 1.35rem; }
+.pad-shoulder { height: 2.2rem; font-size: 1.25rem; }
 .store-cta { font-size: 1.4rem; padding: 0.8rem 1.4rem; }
 /* "Yüklü" is plain status text, not a badge */
 .store-art > span:last-child:not(.app-mark) { font-size: 1.05rem; border: 0; padding: 0; color: rgba(255, 255, 255, 0.55); }
