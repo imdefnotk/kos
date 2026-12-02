@@ -1338,3 +1338,123 @@
 }
 .settings-choice > .k-swatch { margin-right: 0; flex: none; }
 .settings-choice[aria-pressed="true"] { border-color: color-mix(in srgb, var(--k-accent) 55%, transparent); }
+
+/* ================= Round 17: profile menu =================
+   The profile button drops down Profil / Ayarlar (account.tsx); Profil changes
+   the name and the photo. A bigger avatar now that it can be a picture. */
+.profile-button .profile-avatar { width: 4.8rem; height: 4.8rem; }
+.profile-avatar > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  animation: k-avatar-in 320ms var(--k-ease) both;
+}
+.profile-avatar > span { z-index: 1; }
+.profile-avatar.has-photo { border-color: color-mix(in srgb, var(--k-accent) 45%, transparent); }
+.profile-avatar.is-large { width: 13rem; height: 13rem; flex: none; font-size: 4.8rem; }
+.profile-avatar.is-large > span { display: none; }
+@keyframes k-avatar-in { from { opacity: 0; scale: 0.9; } to { opacity: 1; scale: 1; } }
+
+.account-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: color-mix(in srgb, var(--k-base) 40%, transparent);
+  animation: fade-in 160ms ease both;
+}
+.account-menu {
+  position: fixed;
+  top: 9rem;
+  right: 4rem;
+  width: 36rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1.2rem;
+  border-radius: 2rem;
+  background: color-mix(in srgb, var(--k-panel) 96%, transparent);
+  border: 0.1rem solid var(--k-line);
+  box-shadow: 0 2.4rem 6rem rgb(0 0 0 / 0.55);
+  transform-origin: top right;
+  animation: k-drop 240ms var(--k-ease) both;
+}
+@keyframes k-drop {
+  from { opacity: 0; transform: translateY(-1rem) scale(0.95); }
+  to { opacity: 1; transform: none; }
+}
+.account-head {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+  padding: 0.8rem 1rem 1.6rem;
+  margin-bottom: 0.4rem;
+  border-bottom: 0.1rem solid var(--k-line);
+  font-size: 1.8rem;
+  font-weight: 500;
+}
+.account-head small,
+.account-menu > .focusable small,
+.profile-name small {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 1.3rem;
+  font-weight: 400;
+  color: var(--k-muted);
+}
+.account-menu > .focusable {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+  padding: 1.3rem 1.4rem;
+  border-radius: 1.3rem;
+  font-size: 1.8rem;
+  text-align: left;
+}
+.account-menu > .focusable:focus { background: color-mix(in srgb, var(--k-panel-2) 80%, transparent); }
+.account-menu > .focusable > .icon:first-child { width: 2.2rem; height: 2.2rem; color: var(--k-soft); }
+.account-menu > .focusable > .icon:last-child { width: 1.4rem; height: 1.4rem; margin-left: auto; color: var(--k-muted); }
+
+.profile-hero { display: flex; align-items: center; gap: 3rem; }
+.profile-name {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2rem 2.2rem;
+  border-radius: 1.4rem;
+  border: 0.1rem solid var(--k-line);
+  background: color-mix(in srgb, var(--k-panel-2) 60%, transparent);
+  font-size: 2.6rem;
+  font-weight: 500;
+  text-align: left;
+}
+.profile-name > .icon { width: 1.6rem; height: 1.6rem; color: var(--k-muted); }
+.avatar-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 1.4rem; }
+.avatar-choice {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  border: 0.25rem solid transparent;
+  background: var(--k-panel-2);
+  transition: transform var(--k-move) var(--k-ease), border-color var(--k-move) var(--k-ease);
+}
+.avatar-choice.focusable:focus { outline-offset: 0.3rem; border-radius: 50%; transform: scale(1.08); }
+.avatar-choice > img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.avatar-choice > b { font-size: 2.8rem; }
+.avatar-choice.is-chosen { border-color: var(--k-accent); }
+.avatar-choice > .icon {
+  position: absolute;
+  right: -0.2rem;
+  bottom: -0.2rem;
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0.45rem;
+  border-radius: 50%;
+  background: var(--k-accent);
+  color: var(--k-accent-ink);
+}

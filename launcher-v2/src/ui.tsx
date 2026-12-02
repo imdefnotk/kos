@@ -35,7 +35,8 @@ export type IconName =
   | "download"
   | "mic"
   | "micOff"
-  | "switch";
+  | "switch"
+  | "user";
 export function Icon({ name, className = "" }: { name: IconName; className?: string }) {
   const paths: Record<IconName, ReactNode> = {
     home: (
@@ -185,6 +186,12 @@ export function Icon({ name, className = "" }: { name: IconName; className?: str
     switch: (
       <>
         <path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5" />
+      </>
+    ),
+    user: (
+      <>
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" />
       </>
     ),
     download: (

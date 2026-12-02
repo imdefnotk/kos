@@ -13,6 +13,7 @@ import { readProfile, saveProfile, type Profile } from "./profile";
 import { BluetoothPanel, WifiPanel, dialogBack } from "./connect";
 import { APP_SWATCH, NEUTRAL, paletteVars, swatchOf } from "./palette";
 import { DOCK, neighbour } from "./dock";
+import { AccountMenu, Avatar, ProfilePanel, readUser, saveUser } from "./account";
 import { DockShape } from "./DockShape";
 import {
   AppMark,
@@ -27,7 +28,7 @@ import {
 import { SettingsView } from "./Settings";
 
 type Screen = "home" | "library" | "store" | "settings";
-type Dialog = "power" | "windows" | "options" | "sort" | "capture" | "wifi" | "bluetooth" | null;
+type Dialog = "power" | "windows" | "options" | "sort" | "capture" | "wifi" | "bluetooth" | "account" | "profile" | null;
 type HomeItem =
   | { type: "game"; game: Game; resume: boolean }
   | { type: "app"; app: (typeof sampleApps)[number] };
@@ -159,7 +160,10 @@ export default function App() {
   // Every app K.OS offers is in the image, so all are "installed" on the console
   const apps = live ? sampleApps.map((app) => ({ ...app, installed: true })) : sampleApps;
   const battery = live ? (quick?.batteries[0]?.percent ?? null) : quickMenuData.batteries[0].percent;
-  const profileName = live ? liveLib!.user || systemSample.profile : systemSample.profile;
+  // Round 17: the name chosen in Profil wins over the Steam name
+  const [user, setUser] = useState(readUser);
+  const steamName = live ? liveLib!.user || systemSample.profile : systemSample.profile;
+  const profileName = user.name || steamName;
   const outputs = live
     ? (quick?.sound?.outputs ?? [])
     : quickMenuData.sound.outputs.map((item, index) => ({ id: index, name: item.name, active: item.active }));
@@ -545,6 +549,10 @@ export default function App() {
                   ? "wifi-0"
                   : dialog === "bluetooth"
                     ? "bt-0"
+                  : dialog === "account"
+                    ? "account-profile"
+                  : dialog === "profile"
+                    ? "profile-name"
                 : screen === "home"
                   ? "tile-0"
                   : screen === "library"
@@ -865,7 +873,12 @@ export default function App() {
               <FocusButton
                 id="profile"
                 className="profile-button"
-                onClick={() => openSettings()}
+                aria-haspopup="menu"
+                aria-expanded={dialog === "account"}
+                onClick={() => {
+                  rememberFocus(screen, "profile"); // closing the menu comes back here
+                  setDialog("account");
+                }}
                 down={
                   screen === "settings"
                     ? `category-${category}`
@@ -878,12 +891,10 @@ export default function App() {
                         : "store-xbox"
                 }
               >
-                <span className="profile-avatar">
-                  K<span />
-                </span>
+                <Avatar avatar={user.avatar} />
                 <span>
                   {profileName}
-                  <small>Ayarlar</small>
+                  <small>Profil ve ayarlar</small>
                 </span>
                 <Icon name="chevron" />
               </FocusButton>
@@ -1313,6 +1324,7 @@ export default function App() {
                 netName={live ? quick?.net?.wifi || "" : quickMenuData.net.wifi}
                 battery={battery}
                 profileName={profileName}
+                avatar={user.avatar}
                 uiSounds={uiSounds}
                 profile={profile}
                 onProfile={setProfile}
@@ -1377,10 +1389,22 @@ export default function App() {
         </footer>
       </div>
 
-      {dialog && (
+      {dialog === "account" && (
+        <AccountMenu
+          user={user}
+          name={profileName}
+          onProfile={() => setDialog("profile")}
+          onSettings={() => {
+            setDialog(null);
+            openSettings();
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog && dialog !== "account" && (
         <div className="dialog-shade">
           <section
-            className={`system-dialog ${dialog === "capture" ? "capture-dialog" : ""} ${dialog === "wifi" || dialog === "bluetooth" ? "connect-dialog" : ""}`}
+            className={`system-dialog ${dialog === "capture" ? "capture-dialog" : ""} ${dialog === "wifi" || dialog === "bluetooth" || dialog === "profile" ? "connect-dialog" : ""}`}
             data-scope={`dialog-${dialog}`}
             role="dialog"
             aria-modal="true"
@@ -1404,7 +1428,9 @@ export default function App() {
                             ? T.wifiTitle
                             : dialog === "bluetooth"
                               ? T.btTitle
-                              : "Son kare."}
+                              : dialog === "profile"
+                                ? "Profil"
+                                : "Son kare."}
                 </h2>
               </div>
               <FocusButton
@@ -1455,6 +1481,17 @@ export default function App() {
             {dialog === "capture" && <p className="dialog-description">{T.screenshotSoon}</p>}
             {dialog === "wifi" && <WifiPanel notify={notify} onDone={() => setDialog(null)} />}
             {dialog === "bluetooth" && <BluetoothPanel notify={notify} />}
+            {dialog === "profile" && (
+              <ProfilePanel
+                user={user}
+                name={profileName}
+                fallbackName={steamName}
+                onChange={(next) => {
+                  saveUser(next);
+                  setUser(next);
+                }}
+              />
+            )}
           </section>
         </div>
       )}

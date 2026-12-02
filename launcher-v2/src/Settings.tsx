@@ -5,6 +5,7 @@ import * as actions from "./actions";
 import { T } from "./strings";
 import { playSound } from "./sound";
 import { PROFILES, type Profile } from "./profile";
+import { Avatar } from "./account";
 
 const categories: { id: string; name: string; icon: IconName }[] = [
   { id: "network", name: "İnternet ve Bluetooth", icon: "wifi" },
@@ -30,6 +31,7 @@ type Props = {
   netName: string;
   battery: number | null;
   profileName: string;
+  avatar: number;
   uiSounds: boolean;
   onUiSounds: (on: boolean) => void;
   profile: Profile;
@@ -54,6 +56,7 @@ export function SettingsView({
   netName,
   battery,
   profileName,
+  avatar,
   uiSounds,
   onUiSounds,
   profile,
@@ -86,9 +89,7 @@ export function SettingsView({
           <p>Konsolun, senin kuralların.</p>
         </div>
         <span className="settings-profile">
-          <span className="profile-avatar">
-            K<span />
-          </span>
+          <Avatar avatar={avatar} />
           {profileName}
         </span>
       </div>

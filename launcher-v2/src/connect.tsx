@@ -131,12 +131,29 @@ const SYMBOLS = [
   ["<", ">", "[", "]", "{", "}", "`", "€", "£", ".", "-"],
 ];
 
-function Keyboard({ label, busy, onSubmit }: { label: string; busy: boolean; onSubmit: (text: string) => void }) {
-  const [text, setText] = useState("");
+// Round 17: also types the player name (Profil): shown text, a start value, "Kaydet"
+export function Keyboard({
+  label,
+  busy,
+  onSubmit,
+  secret = true,
+  initial = "",
+  max = 63,
+  submitLabel = "Bağlan",
+}: {
+  label: string;
+  busy: boolean;
+  onSubmit: (text: string) => void;
+  secret?: boolean;
+  initial?: string;
+  max?: number;
+  submitLabel?: string;
+}) {
+  const [text, setText] = useState(initial);
   const [upper, setUpper] = useState(false);
   const [symbols, setSymbols] = useState(false);
-  const [shown, setShown] = useState(false);
-  const add = (key: string) => setText((value) => (value.length < 63 ? value + key : value));
+  const [shown, setShown] = useState(!secret);
+  const add = (key: string) => setText((value) => (value.length < max ? value + key : value));
   const erase = () => setText((value) => value.slice(0, -1));
   useEffect(
     () =>
@@ -184,11 +201,13 @@ function Keyboard({ label, busy, onSubmit }: { label: string; busy: boolean; onS
         <FocusButton id="key-erase" onClick={erase}>
           Sil <b className="pad-key">X</b>
         </FocusButton>
-        <FocusButton id="key-show" onClick={() => setShown(!shown)}>
-          {shown ? "Gizle" : "Göster"}
-        </FocusButton>
+        {secret && (
+          <FocusButton id="key-show" onClick={() => setShown(!shown)}>
+            {shown ? "Gizle" : "Göster"}
+          </FocusButton>
+        )}
         <FocusButton id="key-done" className="is-primary" disabled={busy} data-once onClick={() => onSubmit(text)}>
-          Bağlan
+          {submitLabel}
         </FocusButton>
       </div>
     </div>
