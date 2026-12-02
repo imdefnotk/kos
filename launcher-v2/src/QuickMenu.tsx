@@ -12,7 +12,8 @@ import { bump, pressed } from "./navigation";
 import { playSound } from "./sound";
 import { readProfile } from "./profile";
 import { APP_SWATCH, NEUTRAL, paletteVars, swatchOf } from "./palette";
-import { Icon, type IconName } from "./ui";
+import { AppMark, Icon, type IconName } from "./ui";
+import { apps as APPS } from "./data";
 import { T } from "./strings";
 import { DEV } from "./dev";
 import { DevOverlay } from "./DevOverlay";
@@ -74,6 +75,10 @@ export default function QuickMenu() {
   // Round 18: the window shows only the K.OS keyboard, over a web app (Xbox + Y,
   // or "Klavye" here); its keys go to the app as real key presses
   const [keyboard, setKeyboard] = useState(false);
+  // Round 22: Açık uygulamalar (Xbox + X), the window shows only the open game
+  // and apps; A goes to one, X closes it
+  const [appsMode, setAppsMode] = useState(false);
+  const [appIndex, setAppIndex] = useState(0);
   const [q, setQ] = useState<LiveQuick | null>(null);
   const [control, setControl] = useState<Control>("sound");
   const [zone, setZone] = useState<Zone>("now");
@@ -171,6 +176,29 @@ export default function QuickMenu() {
         ]
       : [{ id: "home", label: "Ana Ekran", primary: true, run: goHome }];
 
+  // Açık uygulamalar: K.OS first, then the game, then web apps (newest first)
+  const openApps: { id: string; name: string; kind: string; label: string; appid?: number }[] = [
+    { id: "home", name: "Ana Ekran", kind: "home", label: "K.OS" },
+    ...(game ? [{ id: "game", name: game.name, kind: "game", label: "OYUN", appid: game.appid }] : []),
+    ...(q?.webapps ?? []).map((w) => ({
+      id: w.id,
+      name: w.name,
+      kind: ({ hbomax: "hbo" } as Record<string, string>)[w.id] ?? w.id,
+      label: "UYGULAMA",
+    })),
+  ];
+  const switchApp = async (entry: (typeof openApps)[number]) => {
+    if (entry.id === "home") return goHome();
+    const result = await actions.switchTo(entry.id);
+    if (result.ok) close();
+    else say(`${entry.name} öne getirilemedi.`, true);
+  };
+  const closeApp = async (entry: (typeof openApps)[number]) => {
+    const result = entry.id === "game" ? await actions.closeGame() : await actions.closeWebapp(entry.id);
+    say(result.ok ? `${entry.name} kapatılıyor...` : `${entry.name} kapatılamadı.`, !result.ok);
+    if (result.ok) setTimeout(refresh, 1500);
+  };
+
   const sound = q?.sound ?? null;
   const panel: { title: string; value?: string; items: Item[]; note?: string } = (() => {
     switch (control) {
@@ -267,8 +295,8 @@ export default function QuickMenu() {
   })();
 
   // Keep the latest state for the input listener (it is registered once)
-  const live = useRef({ zone, nowIndex, panelIndex, control, nowButtons, panel, armed, open, sound, keyboard });
-  live.current = { zone, nowIndex, panelIndex, control, nowButtons, panel, armed, open, sound, keyboard };
+  const live = useRef({ zone, nowIndex, panelIndex, control, nowButtons, panel, armed, open, sound, keyboard, appsMode, appIndex, openApps, switchApp, closeApp });
+  live.current = { zone, nowIndex, panelIndex, control, nowButtons, panel, armed, open, sound, keyboard, appsMode, appIndex, openApps, switchApp, closeApp };
 
   const runBar = (id: Control) => {
     if (id === "home") goHome();
@@ -289,6 +317,7 @@ export default function QuickMenu() {
     const show = () => {
       setProfile();
       setKeyboard(false);
+      setAppsMode(false);
       setOpen(true);
       setZone("now");
       setNowIndex(0);
@@ -301,7 +330,10 @@ export default function QuickMenu() {
     };
     window.kos?.onMenu?.((what) => {
       if (what === "show") show();
-      else if (what === "keyboard") {
+      else if (what === "apps") {
+        setAppsMode(true);
+        setAppIndex(0);
+      } else if (what === "keyboard") {
         setProfile();
         setKeyboard(true);
         setOpen(true);
@@ -313,6 +345,7 @@ export default function QuickMenu() {
           return false;
         });
         setKeyboard(false);
+        setAppsMode(false);
         // Reset while hidden (round 13a), so the next open never shows the
         // old state for a moment before it changes
         setZone("now");
@@ -343,6 +376,33 @@ export default function QuickMenu() {
           closeSound();
           close();
         }
+        return;
+      }
+      if (s.appsMode) {
+        const entry = s.openApps[Math.min(s.appIndex, s.openApps.length - 1)];
+        const card = document.querySelector(".qm-apps .is-active");
+        if (action === "B" || action === "VIEW") {
+          closeSound();
+          close();
+        } else if (action === "LEFT" || action === "RIGHT") {
+          // No wrap-around (round 13a): at either end, a bump
+          const next = s.appIndex + (action === "RIGHT" ? 1 : -1);
+          if (next < 0 || next >= s.openApps.length) return bump(card, action);
+          setAppIndex(next);
+          playSound("move");
+        } else if (action === "A") {
+          const now = performance.now();
+          if (now - lastA.current < 600) return;
+          lastA.current = now;
+          pressed(card);
+          playSound("select");
+          s.switchApp(entry);
+        } else if (action === "X") {
+          if (entry.id === "home") return bump(card, "DOWN");
+          pressed(card);
+          playSound("select");
+          s.closeApp(entry);
+        } else if (action === "UP" || action === "DOWN") bump(card, action);
         return;
       }
       const index = CONTROLS.findIndex((c) => c.id === s.control);
@@ -465,7 +525,7 @@ export default function QuickMenu() {
 
   const battery = q?.batteries[0]?.percent ?? null;
   return (
-    <main className={`qm ${open ? "is-open" : ""} ${keyboard ? "is-keyboard" : ""} ${shell()?.blur ? "has-blur" : ""}`} aria-hidden={!open}>
+    <main className={`qm ${open ? "is-open" : ""} ${keyboard ? "is-keyboard" : ""} ${appsMode ? "is-apps" : ""} ${shell()?.blur ? "has-blur" : ""}`} aria-hidden={!open}>
       {keyboard && open && (
         <div className="qm-osk">
           <Osk mode="keys" onSend={(combo) => shell()?.menu?.("type", combo)} />
@@ -483,8 +543,39 @@ export default function QuickMenu() {
       <section className="qm-sheet" aria-label="Hızlı Menü">
         <div className="qm-kicker">
           <span className="k-ping" aria-hidden="true" />
-          HIZLI MENÜ
+          {appsMode ? "AÇIK UYGULAMALAR" : "HIZLI MENÜ"}
         </div>
+        {appsMode && (
+          <div className="qm-apps" role="listbox" aria-label="Açık uygulamalar">
+            {openApps.map((entry, index) => {
+              const app = APPS.find((a) => a.kind === entry.kind);
+              return (
+                <div
+                  key={entry.id}
+                  role="option"
+                  aria-selected={index === Math.min(appIndex, openApps.length - 1)}
+                  className={`qm-app ${index === Math.min(appIndex, openApps.length - 1) ? "is-active" : ""}`}
+                >
+                  {entry.appid ? (
+                    <img src={`/api/art/${entry.appid}/portrait`} alt="" />
+                  ) : (
+                    <span className={`qm-app-art k-app-${entry.kind}`}>
+                      {entry.kind === "home" ? (
+                        <span className="qm-app-k">
+                          K<span>.</span>
+                        </span>
+                      ) : (
+                        <AppMark kind={entry.kind} mark={app?.mark ?? ""} />
+                      )}
+                    </span>
+                  )}
+                  <div className="qm-label">{entry.label}</div>
+                  <h2>{entry.name}</h2>
+                </div>
+              );
+            })}
+          </div>
+        )}
         <div className="qm-row">
           <div className="qm-now">
             {game && <img src={`/api/art/${game.appid}/portrait`} alt="" />}
@@ -557,6 +648,11 @@ export default function QuickMenu() {
               </span>
             ))}
           </nav>
+          <div className="qm-hints qm-apps-hints">
+            <span><b className="pad-key">A</b>Geç</span>
+            <span><b className="pad-key">X</b>Kapat</span>
+            <span><b className="pad-key">B</b>Geri</span>
+          </div>
           <div className="qm-hints">
             <span><b className="pad-key">A</b>Seç</span>
             <span><b className="pad-key">B</b>{game ? "Oyuna dön" : "Kapat"}</span>

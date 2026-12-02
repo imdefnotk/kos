@@ -314,18 +314,18 @@ export function PowerMenu({
     detail: string;
     icon: IconName;
   }[] = [
-    { action: "sleep", name: "Uyku", detail: "Kısa bir mola ver.", icon: "moon" },
+    { action: "sleep", name: "Uyku", detail: "Oyunun açık kalır, hemen devam edersin.", icon: "moon" },
     {
       action: "restart",
       name: "Yeniden Başlat",
-      detail: "K.OS’u yeniden başlat.",
+      detail: "K.OS kapanıp yeniden açılır.",
       icon: "restart",
     },
-    { action: "off", name: "Kapat", detail: "Konsolu güvenle kapat.", icon: "power" },
+    { action: "off", name: "Kapat", detail: "Konsol kapanır.", icon: "power" },
     {
       action: "windows",
       name: "Windows'a Geç",
-      detail: "Masaüstü dünyasına geç.",
+      detail: "Bilgisayar Windows ile açılır.",
       icon: "windows",
     },
   ];

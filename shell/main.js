@@ -854,6 +854,7 @@ function handleLink(line) {
   else if (cmd === 'close') { hideMenu(true); }
   else if (cmd === 'steam') { steamMenuAt = Date.now(); }
   else if (cmd === 'keyboard') { keyboardOverWebapp(); }
+  else if (cmd === 'apps') { showApps(); }
   else if (cmd === 'windows') {
     goHome();
     setTimeout(() => { if (alive(win)) { win.webContents.send('kos-open', 'windows'); } }, 400);
@@ -901,6 +902,15 @@ function startLink() {
   });
   server.on('error', (err) => console.error('K.OS link:', err.message));
   server.listen(SOCKET, () => { try { fs.chmodSync(SOCKET, 0o600); } catch (e) { /* fine */ } });
+}
+
+// Xbox + X: Açık uygulamalar, the Quick Menu window showing only the open game
+// and apps (Yeni only; the Klasik page ignores the message and shows its menu).
+// Pressed again: closes it.
+function showApps() {
+  if (menuOpen) { hideMenu(true); return; }
+  showMenu();
+  if (menuOpen && alive(menuWin)) { menuWin.webContents.send('kos-menu-apps'); }
 }
 
 // Xbox + Y: the keyboard only over a K.OS web app (Netflix, İnternet, YouTube).

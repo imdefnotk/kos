@@ -5,7 +5,7 @@
 //   menu(action, arg)     Quick Menu: close, resume, home, keys (for example 'KEY_LEFTSHIFT+KEY_TAB'),
 //                         keyboard (show the K.OS keyboard over the web app),
 //                         type (keyboard mode: press 'KEY_LEFTSHIFT+KEY_A' in the app)
-//   onMenu(callback)      Quick Menu: called with 'show', 'keyboard' (keyboard only) or 'hide'
+//   onMenu(callback)      Quick Menu: called with 'show', 'keyboard' (keyboard only), 'apps' (open apps only) or 'hide'
 //   onPad(callback)       controller from kos-input: called with (button, down),
 //                         button is A B X Y LB RB LT RT VIEW MENU LS RS UP DOWN LEFT RIGHT,
 //                         or with (null, false) when every button must count as up
@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('kos', {
     ipcRenderer.on('kos-menu-show', () => cb('show'));
     ipcRenderer.on('kos-menu-hide', () => cb('hide'));
     ipcRenderer.on('kos-menu-keyboard', () => cb('keyboard'));
+    ipcRenderer.on('kos-menu-apps', () => cb('apps'));
   },
   onPad: (cb) => {
     ipcRenderer.on('kos-pad', (e, name, down) => cb(String(name), !!down));

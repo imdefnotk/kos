@@ -51,6 +51,16 @@ function isMenu(w) {
     return !!w && String(w.caption || "") === MENU_TITLE;
 }
 
+function openMenu() {
+    var list = workspace.stackingOrder;
+    for (var i = 0; i < list.length; i++) {
+        if (isMenu(list[i]) && !list[i].deleted && !list[i].minimized) {
+            return list[i];
+        }
+    }
+    return null;
+}
+
 function isHome(w) {
     return !!w && !w.deleted && !isMenu(w) && String(w.caption || "").indexOf("K.OS") === 0;
 }
@@ -424,6 +434,11 @@ workspace.windowActivated.connect(function (w) {
         return;
     }
     rememberApp(w);
+    // Something else came to the front under the open Quick Menu (Açık
+    // uygulamalar switched to it): the menu closing goes back to that one
+    if (w && !isMenu(w) && !isHome(w) && openMenu()) {
+        menuPrev = w;
+    }
     if (!w) {
         print("kos-console: active window: none");
         return;

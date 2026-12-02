@@ -16,6 +16,7 @@ K.OS owns the controller, like a console does:
     Escape to quit). Hold the Xbox button, press View.
   - Xbox button + Y = the K.OS on-screen keyboard over a K.OS web app
     (Netflix, İnternet, YouTube). Steam and games keep Steam's own keyboard.
+  - Xbox button + X = Açık uygulamalar: the open game and apps, to switch.
   - Xbox button + Menu = Steam's own Xbox button (Steam's menu in Big Picture:
     settings, Exit Big Picture, power). Hold the Xbox button, press Menu.
   - every button can do something else, per game: another controller button,
@@ -394,6 +395,7 @@ class Pad:
         self.chord_esc = False
         self.chord_steam = False
         self.chord_kbd = False
+        self.chord_apps = False
         self.link = None
         self.menu = False        # True while K.OS Home or the Quick Menu is in front
         self.ui_src = {}         # button name -> what holds it down (button, hat, stick, trigger)
@@ -725,6 +727,16 @@ class Pad:
                         self.link.send("keyboard")
                 elif ev.value == 0:
                     self.chord_kbd = False
+                return
+            # Xbox button + X = Açık uygulamalar (switch between open apps)
+            if name == "X" and (self.guide_down or self.chord_apps) and ev.value in (0, 1):
+                if ev.value == 1 and not self.chord_apps:
+                    self.chord_apps = True
+                    self.guide_used = True
+                    if self.link:
+                        self.link.send("apps")
+                elif ev.value == 0:
+                    self.chord_apps = False
                 return
             # Xbox button + View = Escape
             if name == "VIEW" and (self.guide_down or self.chord_esc) and ev.value in (0, 1):

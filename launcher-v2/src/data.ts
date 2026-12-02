@@ -86,7 +86,7 @@ export const apps = [
     mark: "N",
     kind: "netflix",
     installed: true,
-    description: "Bir sonraki hikâyene geç.",
+    description: "Dizi ve film izle.",
     needsNet: true,
   },
   {
@@ -95,7 +95,7 @@ export const apps = [
     mark: "HBO",
     kind: "hbo",
     installed: false,
-    description: "Sıra dışı hikâyeler, tek bir yerde.",
+    description: "HBO dizileri, filmler ve belgeseller.",
     needsNet: true,
   },
   {
@@ -104,7 +104,7 @@ export const apps = [
     mark: "",
     kind: "youtube",
     installed: true,
-    description: "Videolar, televizyondaki gibi.",
+    description: "Video izle. Kumandayla kullanılır.",
     needsNet: true,
   },
   {
@@ -113,7 +113,7 @@ export const apps = [
     mark: "",
     kind: "spotify",
     installed: true,
-    description: "Müzik ve podcast'ler, salonda.",
+    description: "Müzik ve podcast dinle.",
     needsNet: true,
   },
   {
@@ -122,7 +122,7 @@ export const apps = [
     mark: "",
     kind: "browser",
     installed: true,
-    description: "Dünyaya açılan penceren.",
+    description: "Web'de gezin.",
     needsNet: true,
   },
   {
@@ -131,7 +131,7 @@ export const apps = [
     mark: "",
     kind: "steam",
     installed: true,
-    description: "Oyun arşivinin tamamı, elinin altında.",
+    description: "Steam mağazası ve kütüphanen.",
     needsNet: false,
   },
   {
@@ -140,7 +140,7 @@ export const apps = [
     mark: "",
     kind: "windows",
     installed: true,
-    description: "Masaüstüne kaldığın yerden devam et.",
+    description: "Bilgisayarı Windows ile yeniden başlatır.",
     needsNet: false,
   },
 ];

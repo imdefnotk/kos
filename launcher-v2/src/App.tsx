@@ -843,6 +843,19 @@ export default function App() {
                           : `category-${category}`
                   }
                   onClick={() => chooseSection(section.id)}
+                  // TV style: the highlighted tab is the page, so Down goes into
+                  // that page (it went into Ana Ekran before). Focus stays on the tab.
+                  // Coming up from a page: always onto that page's own tab.
+                  onFocus={(event) => {
+                    if (section.id === screen || screen === "settings") return;
+                    const from = event.relatedTarget as HTMLElement | null;
+                    if (!from?.closest(".section-nav")) {
+                      document.getElementById(`nav-${screen}`)?.focus({ preventScroll: true });
+                      return;
+                    }
+                    rememberFocus(section.id, `nav-${section.id}`);
+                    chooseSection(section.id);
+                  }}
                 >
                   {section.label}
                 </FocusButton>
@@ -1146,11 +1159,11 @@ export default function App() {
               <section className="content-page library-page">
                 <div className="page-heading">
                   <div>
-                    <div className="eyebrow">HEPSİ SENİN</div>
+                    <div className="eyebrow">KÜTÜPHANE</div>
                     <h1>
                       Oyunların<span>.</span>
                     </h1>
-                    <p>Dilediğin dünyaya geri dön.</p>
+                    <p>Bu konsolda yüklü olanlar.</p>
                   </div>
                   {library.length > 0 && (
                     <FocusButton
@@ -1252,11 +1265,11 @@ export default function App() {
               <section className="content-page store-page">
                 <div className="page-heading">
                   <div>
-                    <div className="eyebrow">OYUNUN ÖTESİNDE</div>
+                    <div className="eyebrow">MAĞAZA</div>
                     <h1>
-                      Bir ekran, daha fazlası<span>.</span>
+                      Uygulamalar<span>.</span>
                     </h1>
-                    <p>Sevdiğin uygulamalar. Konsolunun rahatlığında.</p>
+                    <p>Dizi, film, müzik ve internet.</p>
                   </div>
                   {!online && (
                     <span className="offline-label">
@@ -1417,7 +1430,7 @@ export default function App() {
             <header>
               <div>
                 <span className="eyebrow">
-                  K.OS / {dialog === "power" || dialog === "windows" || dialog === "wifi" || dialog === "bluetooth" ? "SİSTEM" : "SENİN ALANIN"}
+                  K.OS / {dialog === "power" || dialog === "windows" || dialog === "wifi" || dialog === "bluetooth" ? "SİSTEM" : "MENÜ"}
                 </span>
                 <h2 id="dialog-title">
                   {dialog === "power"
@@ -1427,7 +1440,7 @@ export default function App() {
                       : dialog === "options"
                         ? contextGame.name
                         : dialog === "sort"
-                          ? "Nasıl sıralayalım?"
+                          ? "Sırala"
                           : dialog === "wifi"
                             ? T.wifiTitle
                             : dialog === "bluetooth"

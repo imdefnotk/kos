@@ -1004,6 +1004,43 @@
   .osk-key.is-focused, .osk-key.is-pressed { transform: none; }
 }
 
+/* Round 22: Açık uygulamalar (Xbox + X). Cards in the Quick Menu's card look
+   (.qm-now); the chosen one has the shared accent frame. */
+.qm-apps-hints,
+.qm-apps { display: none; }
+.qm.is-apps .qm-row,
+.qm.is-apps .qm-bar,
+.qm.is-apps .qm-hints:not(.qm-apps-hints) { display: none; }
+.qm.is-apps .qm-apps-hints,
+.qm.is-apps .qm-apps { display: flex; }
+.qm-apps { gap: 1.9rem; }
+.qm-app {
+  flex: 0 1 26rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.3rem;
+  padding: 2.6rem;
+  border-radius: 2.6rem;
+  background: color-mix(in srgb, var(--k-panel) 94%, transparent);
+  border: 0.1rem solid var(--k-line);
+}
+.qm-app.is-active { outline: 0.2rem solid var(--k-accent); outline-offset: 0.3rem; box-shadow: 0 0.8rem 3rem var(--k-glow); }
+.qm-app > img,
+.qm-app-art { width: 100%; height: 20.8rem; border-radius: 1.5rem; object-fit: cover; }
+.qm-app-art { display: flex; align-items: center; justify-content: center; }
+.qm-app-art .app-mark { font: 700 3.9rem/1 "Space Grotesk", sans-serif; }
+.qm-app-art .app-mark .icon { width: 4.8rem; height: 4.8rem; margin: 0; }
+.qm-app-k { font: 700 6rem/1 "Space Grotesk", sans-serif; letter-spacing: -0.3rem; color: var(--k-text); }
+.qm-app-k > span { color: var(--k-red); }
+.qm-app h2 {
+  margin: 0;
+  font: 700 2.4rem/1.1 "Space Grotesk", sans-serif;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* In the Quick Menu over a web app: docked at the bottom (Taşı: at the top),
    the app stays visible above it */
 .qm.is-keyboard .qm-shade,

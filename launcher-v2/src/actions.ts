@@ -115,6 +115,11 @@ export function soundChange(change: Record<string, string>) {
 }
 
 // Quick Menu: close a web app (Netflix, HBO Max ...) by its id from /api/quick
+// Açık uygulamalar: "game" or a web app id to the front
+export function switchTo(id: string) {
+  return post("/api/switch", { id });
+}
+
 export function closeWebapp(id: string) {
   return post("/api/webapp/close", { id });
 }

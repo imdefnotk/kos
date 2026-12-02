@@ -82,11 +82,11 @@ export function SettingsView({
     <section className="content-page settings-page">
       <div className="page-heading">
         <div>
-          <div className="eyebrow">TAM İSTEDİĞİN GİBİ</div>
+          <div className="eyebrow">K.OS</div>
           <h1>
             Ayarlar<span>.</span>
           </h1>
-          <p>Konsolun, senin kuralların.</p>
+          <p>Ağ, ses, ekran ve kumanda.</p>
         </div>
         <span className="settings-profile">
           <Avatar avatar={avatar} />
@@ -127,7 +127,7 @@ export function SettingsView({
                 </span>
               </div>
               {!online && (
-                <p className="settings-note">Çevrimdışı oyunlarına erişmeye devam edebilirsin.</p>
+                <p className="settings-note">Çevrimdışı oyunlarını internetsiz de oynayabilirsin.</p>
               )}
               <FocusButton
                 id="setting-network-first"
@@ -370,7 +370,7 @@ export function SettingsView({
           {category === "power" && (
             <>
               <p className="settings-note">
-                Konsoluna kısa bir mola ver, yeniden başlat veya masaüstüne geç.
+                Uyku, yeniden başlatma, kapatma ve Windows'a geçiş.
               </p>
               <FocusButton
                 id="setting-power-first"
@@ -385,7 +385,7 @@ export function SettingsView({
                 <Icon name="chevron" />
               </FocusButton>
               <p className="settings-note">
-                Güç menüsüne kumandanın Menü tuşuyla her zaman ulaşabilirsin.
+                Kumandadaki Menü tuşu da güç menüsünü açar.
               </p>
             </>
           )}

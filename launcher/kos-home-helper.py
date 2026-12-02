@@ -1602,6 +1602,58 @@ def steam_appid_of(pid):
     return None
 
 
+def kwin_activate(pids):
+    """Brings the newest window of one of these processes to the front, with a
+    one-off KWin script (a KWin shortcut cannot be told which window)."""
+    if IS_WINDOWS or not pids or not shutil.which("gdbus"):
+        return False
+    path = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "kos-activate.js")
+    with open(path, "w") as f:
+        f.write("var p = %s;\n"
+                "var l = workspace.stackingOrder;\n"
+                "for (var i = l.length - 1; i >= 0; i--) {\n"
+                "    var w = l[i];\n"
+                "    if (!w.deleted && w.normalWindow && p.indexOf(w.pid) !== -1) {\n"
+                "        if (w.minimized) { w.minimized = false; }\n"
+                "        workspace.activeWindow = w;\n"
+                "        break;\n"
+                "    }\n"
+                "}\n" % json.dumps(sorted(pids)))
+    call = ["gdbus", "call", "--session", "--dest", "org.kde.KWin", "--object-path"]
+    try:
+        subprocess.run(call + ["/Scripting", "--method", "org.kde.kwin.Scripting.unloadScript", "kos-activate"],
+                       capture_output=True, timeout=5)
+        r = subprocess.run(call + ["/Scripting", "--method", "org.kde.kwin.Scripting.loadScript", path, "kos-activate"],
+                           capture_output=True, text=True, timeout=5)
+        num = re.search(r"-?\d+", r.stdout or "")
+        if r.returncode != 0 or not num or int(num.group()) < 0:
+            log.info("switch: KWin did not load the script: %s", (r.stderr or "").strip())
+            return False
+        r = subprocess.run(call + ["/Scripting/Script" + num.group(), "--method", "org.kde.kwin.Script.run"],
+                           capture_output=True, timeout=5)
+        return r.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def switch_to(app_id):
+    """Açık uygulamalar: brings an open game ("game") or K.OS web app to the
+    front, by the processes under Steam's reaper or under kos-webapp."""
+    if app_id == "game":
+        roots = [p for reapers in running_steam_games().values() for p in reapers]
+    else:
+        mark = webapp_marks().get(app_id)
+        roots = [mark[0]] if mark else []
+    kids = _children_map()
+    pids, todo = set(), list(roots)
+    while todo:
+        p = todo.pop()
+        if p not in pids:
+            pids.add(p)
+            todo.extend(kids.get(p, []))
+    return kwin_activate(pids)
+
+
 def close_webapp(app_id):
     import signal
     with WEBAPPS_LOCK:
@@ -1819,7 +1871,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"ok": False, "error": str(e)}, 500)
             return
 
-        if path in ("/api/sound", "/api/webapp/close", "/api/screenshot") or path.startswith("/api/power/"):
+        if path in ("/api/sound", "/api/webapp/close", "/api/switch", "/api/screenshot") or path.startswith("/api/power/"):
             try:
                 data = json.loads(body.decode("utf-8") or "{}")
             except ValueError:
@@ -1830,6 +1882,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"ok": sound_change(data), "sound": sound_state()})
             elif path == "/api/webapp/close":
                 self.send_json({"ok": close_webapp(str(data.get("id", "")))})
+            elif path == "/api/switch":
+                self.send_json({"ok": switch_to(str(data.get("id", "")))})
             elif path == "/api/screenshot":
                 shot = take_screenshot()
                 self.send_json({"ok": bool(shot), "path": shot})

@@ -4,17 +4,17 @@
 // still inside App.tsx, Settings.tsx and ui.tsx and move here in a later round.
 
 export const T = {
-  // Slogans: owner decides whether to keep or tone these down
-  homeEyebrow: "SENİN DÜNYAN",
-  homeEyebrowDetail: "OYUNUN KALDIĞI YERDEN DEVAM ETSİN",
-  heroResume: "Dünyan seni bekliyor. Kaldığın yerden devam et.",
-  heroNew: "Yeni bir hikâye. Senin kuralların.",
-  spaceTitle: "Sana ait bir alan",
-  spaceSubtitle: "Her şey yerli yerinde.",
-  netOnline: "Dünyaya bağlısın.",
-  netOffline: "Biraz çevrimdışı.",
-  powerTitle: "Bir mola mı?",
-  powerText: "Bıraktığın yer burada seni bekleyecek.",
+  // Round 22: plain texts that say what happens (the slogans read as AI-written)
+  homeEyebrow: "ANA EKRAN",
+  homeEyebrowDetail: "SON OYNADIKLARIN",
+  heroResume: "Oyun açık. Kaldığın yerden devam et.",
+  heroNew: "Yüklü, oynamaya hazır.",
+  spaceTitle: "Profil",
+  spaceSubtitle: "Adın, fotoğrafın ve ayarların.",
+  netOnline: "İnternete bağlı.",
+  netOffline: "İnternet yok.",
+  powerTitle: "Güç",
+  powerText: "Uykuda oyunun açık kalır. Kapatmadan önce oyununu kaydet.",
 
   // What happened after a press
   resuming: "Oyuna dönülüyor...",
