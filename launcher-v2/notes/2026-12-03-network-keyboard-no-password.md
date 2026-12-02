@@ -6,7 +6,7 @@ tags: [settings, bluetooth, wifi, quick-menu, keyboard, polkit]
 
 # Wi-Fi and Bluetooth details, keyboard layout switch, fewer passwords (round 24)
 
-Follows [[2026-12-03-open-apps-tabs-copy]].
+Follows [2026-12-03-open-apps-tabs-copy](2026-12-03-open-apps-tabs-copy.md).
 
 ## Ayarlar > İnternet ve Bluetooth
 

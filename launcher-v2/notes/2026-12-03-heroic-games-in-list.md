@@ -6,7 +6,7 @@ tags: [heroic, epic, gog, library]
 
 # Heroic games in the K.OS game list (round 26)
 
-Follows [[2026-12-03-heroic-no-ip]].
+Follows [2026-12-03-heroic-no-ip](2026-12-03-heroic-no-ip.md).
 
 - Games installed with Heroic (Epic, GOG, Amazon, and games added to Heroic by
   hand) now show on Ana Ekran and in Oyunlar next to the Steam games. A starts

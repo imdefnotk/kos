@@ -1,30 +1,25 @@
-# K.OS handoff (2026-12-03)
+## K.OS (kos repo, main @ d217bd0): session handoff (rounds 21 to 27, 2026-12-03)
 
-Repo: kos (main, last push 02f9624). Owner talks Turkish, wants short simple replies ("caveman"), ponytail (smallest change), Obsidian-style notes in `launcher-v2/notes/`, no em/en dashes, asks before commit/push.
+**Decisions:**
+- Keyboard over web apps via KWin keepBelow on the app (focused fullscreen outranks keepAbove): Round 21. "Oyuna dön" goes to the last app (KWin `lastApp`). Konsole keeps focus over Home.
+- Spotify and Netflix are TV-size Chrome web apps (`kos-webapp` zoom = screen height / 720): no legal native Spotify for this use. Brand rule holds: own symbols, no store logos.
+- Açık uygulamalar = Xbox + X in the Quick Menu window (round 22). Top tabs are TV-style: the focused tab is the page.
+- Yeni music `kos-yeni-ambient.ogg`, rendered offline by `art/make_yeni_ambient.py` (numpy + ffmpeg, seamless circle render, -24 LUFS): the owner wanted no runtime synthesis or noise.
+- Round 24 polkit rule `49-kos-console.rules`: no password for drive mounts (kos-diag) or NetworkManager. Owner chose "only K.OS tasks"; sudo and pkexec still ask.
+- Quick Menu "Klavye" switches the console layout (TR / US) through kxkbrc and `reloadConfig`; the OSK follows `kos.keyboardLayout`.
+- No IP address anywhere on screen (privacy, round 25). Heroic is a Flatpak via `kos-flatpak-setup`; its games join the K.OS list with ids >= 3,000,000,000 (round 26).
+- Haberler tab (round 27): Steam specials (cc=tr, prices in USD), Epic free games, ISteamNews (feed_type 1) for the last 8 played games. Cached 30 min, saved to `~/.local/state/kos/news.json`. Open is allowlisted to Steam and Epic hosts only.
 
-## Shipped this session (rounds 16 to 20)
-- **16** Ayarlar > Ekran: Arayüz and Renk profili are side-by-side choices; profile change cross-fades (View Transitions). Klasik `.stage` centered in CSS (a JS syntax error once left a 1440p screen a quarter off); `tests/klasik.test.mjs` parses all Klasik scripts.
-- **17** Profile dropdown (Profil / Ayarlar), Profil dialog: name (max 20) + 22 avatars in `public/avatars` (`AVATAR_COUNT` must match). Saved in localStorage `kos.yeni.user`.
-- **18** One K.OS keyboard `src/osk.tsx`, Steam-like, Türkçe Q (US QWERTY when system language is English). Text mode in Home; keys mode in the Quick Menu window over web apps (Xbox + Y or "Klavye"), sends KEY_* codes via shell -> kos-input, window never takes focus. Steam and games keep Steam's keyboard (owner decision). Only Yeni Quick Menu has it.
-  - YouTube app: `kos-webapp tv` (youtube.com/tv, smart-TV user agent), `kos-remote --tv`. Tile art uses a TV symbol (not a play button: brand rule).
-  - Xbox Bulut Oyun removed for now; `RETIRED = {"xcloud"}` in kos-steam-shortcuts brings it back.
-  - Web apps from Steam tiles are tracked: kos-webapp writes `$XDG_RUNTIME_DIR/kos-webapps/<id>`; non-Steam tile ids are >= 2^31.
-  - Anti-slop: all CSS backdrop-filter removed, glass ~94% solid.
-- **18b** Offline = nmcli "none"/"limited" only (`isOnline`, tested); A within 300 ms of a screen change ignored; Steam names clipped to 20.
-- **19** K. logo dot breathes (4 s, transform+opacity; deliberate exception to the motion skill's no-loop rule: the dot is the power light).
-- **20** Home text floor ~15 to 20 px at 1080p; keyboard cursor uses the shared accent frame.
+**Rejected alternatives:**
+- Passwordless sudo / everything: owner declined; only K.OS tasks.
+- A real Spotify app / own clients: use the official web apps instead.
 
-## Rejected / decided
-- Steam on-screen keyboard theming (osk/ prototype, CSS Loader) deleted: Steam keeps its own keyboard.
-- Not building our own YouTube client (API/ToS); use YouTube's TV site.
-- Glass/blur removed rather than bordered.
+**Open / blocked (untested on console hardware):**
+- KWin layering, the kxkbrc live reload, the polkit rule, and nmcli/bluetoothctl disconnect/forget.
+- Heroic launch URL `heroic://launch?appName=&runner=` with `--no-gui` (unofficial format). Heroic games are not seen as "running" (no Oyuna dön); no playtime or controller info.
+- Haberler: does `steam://store/<id>` open in Big Picture or in the hidden desktop window? Dev-proxy POSTs return 403 (origin check), so open was tested by unit test only.
+- Spotify tile art not rendered (Pillow missing). Older leftovers are in the notes (4:3 overlap, accent contrast).
 
-## Verified
-Layout checked at 1920x1080, 2560x1440, 3840x2160, 1920x1200, 1280x800, 2560x1080, 3440x1440: no overflow or overlap. 4:3 (1024x768) has an overlap ("Son kare" vs hint bar), not fixed.
-
-## Open / not tested on hardware
-- KWin keeping focus on Chrome under the keyboard window; `flatpak run` forwarding SIGTERM.
-- YouTube TV page with that user agent.
-- Text size setting (none exists); profile data in localStorage can be lost on sudden power cut.
-- Audit leftovers: no test for kos-steam-shortcuts VDF writer; 8 unused strings + `setVolumeOnce`; 45 selectors defined in both index.css and yeni.css; Tailwind imported but unused; 66 font sizes / 105 hex colors (no type scale); Kırmızı/Mavi accent ink contrast 3.6 / 4.1 (<4.5); borders 1.25:1.
-- Klasik UI not audited; full English UI needs strings in one place.
+**Conventions noted:**
+- Talks Turkish, short "caveman" replies; ponytail (smallest change); no em/en dashes in scripts, configs or guides; Obsidian notes in `launcher-v2/notes/` per round; ask before commit/push.
+- Python is `py`; write edit scripts to a scratchpad file (bash heredocs broke). Tests: `npm test` in launcher-v2 plus `launcher/tests/*.py`.

@@ -6,7 +6,7 @@ tags: [apps, heroic, epic, settings, privacy]
 
 # Heroic Games Launcher, no IP on screen (round 25)
 
-Follows [[2026-12-03-network-keyboard-no-password]].
+Follows [2026-12-03-network-keyboard-no-password](2026-12-03-network-keyboard-no-password.md).
 
 ## Heroic (Epic, GOG, Amazon games)
 
