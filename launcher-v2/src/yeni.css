@@ -74,12 +74,26 @@
   border-radius: 50%;
   background: var(--k-red);
 }
+/* Round 19: the K. dot breathes like the console's power light: it grows a
+   little and brightens, then shrinks and dims, and its soft halo follows the
+   same breath. A deliberate endless loop (owner's choice: the dot IS the power
+   light), so it stays slow and cheap: one 4 s breath, transform and opacity
+   only. Rests behind a game (.is-away) and stands still with reduced motion. */
+@keyframes k-dot-breathe {
+  0%, 100% { transform: scale(0.88); opacity: 0.62; }
+  50% { transform: scale(1.12); opacity: 1; }
+}
+@keyframes k-dot-glow {
+  0%, 100% { transform: scale(0.7); opacity: 0.12; }
+  50% { transform: scale(1.3); opacity: 0.8; }
+}
+.logo > .k-core { animation: k-dot-breathe 4s ease-in-out infinite; }
 .logo > .k-core > i {
   position: absolute;
-  inset: -0.55rem;
+  inset: -0.75rem;
   border-radius: 50%;
-  border: 0.1rem solid rgba(229, 50, 45, 0.6);
-  animation: k-breathe 3.6s ease-in-out infinite;
+  background: radial-gradient(closest-side, rgba(229, 50, 45, 0.85), rgba(229, 50, 45, 0));
+  animation: k-dot-glow 4s ease-in-out infinite;
 }
 .topbar .logo { font-size: 3.7rem; letter-spacing: -0.2rem; }
 .k-core-loader {
@@ -183,7 +197,8 @@
 .screen-home .footer-status { display: none; }
 .screen-home .hint-bar { justify-content: flex-end; }
 @media (prefers-reduced-motion: reduce) {
-  .screen-home .world-art > .art, .logo > .k-core > i { animation: none; }
+  .screen-home .world-art > .art, .logo > .k-core, .logo > .k-core > i { animation: none; }
+  .logo > .k-core > i { opacity: 0.4; } /* a still, soft halo */
 }
 
 /* ---------- Home: hero ---------- */
