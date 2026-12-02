@@ -12,7 +12,7 @@ what a web page cannot do on its own:
   - hands out Steam's cover art from the drive (falls back to Steam's web
     servers when a picture is missing)
   - starts a Steam game when you press Oyna
-  - on K.OS: opens the K.OS apps (Netflix, HBO Max, Xbox Bulut Oyun,
+  - on K.OS: opens the K.OS apps (Netflix, HBO Max, YouTube,
     Internet, Steam, Windows'a Gec)
   - tells the launcher which games are controller friendly (from Steam's own
     game info cache, or the Steam store when that is missing)
@@ -61,7 +61,8 @@ TOOL_NAME = re.compile(
 LINUX_APPS = {
     "netflix": ["/usr/bin/kos-webapp", "app", "https://www.netflix.com", "netflix"],
     "hbomax": ["/usr/bin/kos-webapp", "app", "https://www.hbomax.com", "hbomax"],
-    "xcloud": ["/usr/bin/kos-webapp", "app", "https://www.xbox.com/play", "gamepass"],
+    # Xbox Bulut Oyun (xcloud) is out for now (round 18)
+    "youtube": ["/usr/bin/kos-webapp", "tv", "https://www.youtube.com/tv", "youtube"],
     "browser": ["/usr/bin/kos-webapp", "browser", "https://www.google.com", "browser"],
     "steam": ["steam", "steam://open/bigpicture"],
     "windows": ["/usr/bin/kos-boot-windows"],
@@ -1500,7 +1501,7 @@ def open_app(app_id):
     return True, None
 
 
-WEBAPP_NAMES = {"netflix": "Netflix", "hbomax": "HBO Max", "xcloud": "Xbox Bulut Oyun", "browser": "İnternet"}
+WEBAPP_NAMES = {"netflix": "Netflix", "hbomax": "HBO Max", "youtube": "YouTube", "browser": "İnternet"}
 WEBAPPS = {}
 WEBAPPS_LOCK = threading.Lock()
 
@@ -1542,24 +1543,86 @@ def set_ui_theme(value):
     return True
 
 
+def webapp_marks(mark_dir=None):
+    """Web apps kos-webapp says are open, also the ones a Steam tile started:
+    it writes $XDG_RUNTIME_DIR/kos-webapps/<id> with its process number.
+    {id: (pid, when it started)}. A file whose process is gone, or is no longer
+    the browser (the number was reused), is removed."""
+    mark_dir = mark_dir or os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "kos-webapps")
+    found = {}
+    try:
+        names = os.listdir(mark_dir)
+    except OSError:
+        return found
+    for name in names:
+        if name not in WEBAPP_NAMES:
+            continue
+        path = os.path.join(mark_dir, name)
+        try:
+            with open(path, encoding="utf-8") as f:
+                pid = int(f.read().strip())
+            started = os.path.getmtime(path)
+        except (OSError, ValueError):
+            continue
+        if b"com.google.Chrome" in b" ".join(_proc_cmdline(pid)):
+            found[name] = (pid, started)
+        else:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+    return found
+
+
 def open_webapps():
     """K.OS web apps that are still open, newest first."""
+    marks = webapp_marks()
     with WEBAPPS_LOCK:
         for k in [k for k, p in WEBAPPS.items() if p.poll() is not None]:
             WEBAPPS.pop(k)
-        return [{"id": k, "name": WEBAPP_NAMES[k]} for k in reversed(list(WEBAPPS))]
+        mine = list(WEBAPPS)
+    # started by K.OS Home and not marked yet (just now): newest of all
+    ids = sorted(set(mine) | set(marks), key=lambda k: marks[k][1] if k in marks else float("inf"), reverse=True)
+    return [{"id": k, "name": WEBAPP_NAMES[k]} for k in ids]
+
+
+def steam_appid_of(pid):
+    """The Steam game (tile) whose processes include this one, or None."""
+    kids = _children_map()
+    for appid, reapers in running_steam_games().items():
+        todo, seen = list(reapers), set()
+        while todo:
+            p = todo.pop()
+            if p == pid:
+                return appid
+            if p not in seen:
+                seen.add(p)
+                todo.extend(kids.get(p, []))
+    return None
 
 
 def close_webapp(app_id):
     import signal
     with WEBAPPS_LOCK:
         p = WEBAPPS.get(app_id)
-    if not p or p.poll() is not None:
+    if p and p.poll() is None:
+        try:
+            os.killpg(p.pid, signal.SIGTERM)
+        except OSError:
+            p.terminate()
+        return True
+    mark = webapp_marks().get(app_id)
+    if not mark:
         return False
+    # Started by a Steam tile: close it the way a game is closed, so Steam sees
+    # a normal end. Started some other way: ask the browser itself to close.
+    appid = steam_appid_of(mark[0])
+    if appid:
+        return close_steam_game(appid)
     try:
-        os.killpg(p.pid, signal.SIGTERM)
+        os.kill(mark[0], signal.SIGTERM)
     except OSError:
-        p.terminate()
+        return False
     return True
 
 
@@ -1888,6 +1951,9 @@ class Server(ThreadingHTTPServer):
         """Everything the Quick Menu shows, in one answer."""
         snap = self.steam.snapshot()
         appid = self.watcher.running()
+        webapps = open_webapps()
+        if appid and appid >= 2 ** 31 and webapps:
+            appid = None  # a web app's Steam tile (non-Steam id): shown as that web app
         game = None
         if appid:
             g = next((x for x in snap.get("games", []) if x["appid"] == appid), None) or {}
@@ -1897,7 +1963,7 @@ class Server(ThreadingHTTPServer):
                     "deck": g.get("deck"), "playtimeMin": g.get("playtimeMin", 0), "layoutMode": mode}
         layer = input_layer_status()
         return {"ok": True, "platform": "windows" if IS_WINDOWS else "linux", "game": game,
-                "webapps": open_webapps(), "sound": sound_state(), "net": net_state(),
+                "webapps": webapps, "sound": sound_state(), "net": net_state(),
                 "batteries": controller_batteries(), "pads": layer.get("pads", []) if layer.get("fresh") else [],
                 "layer": {"running": bool(layer.get("fresh")), "enabled": layer.get("enabled", True)},
                 "downloads": snap.get("downloads", []), "update": kos_update_state(), "time": int(time.time())}

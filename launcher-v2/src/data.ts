@@ -99,12 +99,12 @@ export const apps = [
     needsNet: true,
   },
   {
-    id: "xbox",
-    name: "Xbox Bulut Oyun",
-    mark: "X",
-    kind: "xbox",
-    installed: false,
-    description: "Yeni dünyalara konsolundan bağlan.",
+    id: "youtube",
+    name: "YouTube",
+    mark: "",
+    kind: "youtube",
+    installed: true,
+    description: "Videolar, televizyondaki gibi.",
     needsNet: true,
   },
   {

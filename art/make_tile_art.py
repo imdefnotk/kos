@@ -10,7 +10,7 @@ Creates, for every tile, the four images Steam uses:
 Output goes to system_files/usr/share/kos/artwork/<key>/
 Run:  python3 art/make_tile_art.py [path/to/BoldFont.ttf] [path/to/RegularFont.ttf]
 
-Design rules: our own K.OS look only. No Netflix, HBO, Xbox or Microsoft logos.
+Design rules: our own K.OS look only. No Netflix, HBO, YouTube, Xbox or Microsoft logos.
 """
 import math
 import os
@@ -33,6 +33,7 @@ TILES = [
     ("xcloud", "Xbox Bulut Oyun", "Game Pass oyunlarını bulutta oyna", (40, 200, 120), (10, 70, 45), "cloud"),
     ("netflix", "Netflix", "Film ve diziler", (230, 70, 70), (90, 15, 25), "play"),
     ("hbomax", "HBO Max", "Film ve diziler", (150, 90, 255), (45, 20, 100), "play"),
+    ("youtube", "YouTube", "Videolar, TV ekranında", (255, 128, 64), (112, 42, 16), "tv"),
     ("browser", "İnternet", "Web'de gezin", (40, 190, 230), (10, 60, 90), "globe"),
 ]
 
@@ -72,6 +73,14 @@ def draw_symbol(d, kind, cx, cy, s, col):
         d.rounded_rectangle([cx - r, cy - r * 0.72, cx + r, cy + r * 0.72], radius=r * 0.22, outline=white, width=lw)
         t = r * 0.34
         d.polygon([(cx - t * 0.7, cy - t), (cx - t * 0.7, cy + t), (cx + t, cy)], fill=white)
+    elif kind == "tv":
+        # an old TV with antennas: no play triangle, so it never looks like a video brand
+        r = s * 0.5
+        top, bottom = cy - r * 0.46, cy + r * 0.46
+        d.rounded_rectangle([cx - r, top, cx + r, bottom], radius=r * 0.1, outline=white, width=lw)
+        d.line([(cx, top), (cx - r * 0.34, top - r * 0.4)], fill=white, width=lw)
+        d.line([(cx, top), (cx + r * 0.34, top - r * 0.4)], fill=white, width=lw)
+        d.line([(cx - r * 0.42, bottom + r * 0.24), (cx + r * 0.42, bottom + r * 0.24)], fill=white, width=lw)
     elif kind == "cloud":
         r = s * 0.2
         for ox, oy, rr in [(-0.22, 0.05, 1.0), (0.05, -0.12, 1.35), (0.3, 0.06, 0.95)]:

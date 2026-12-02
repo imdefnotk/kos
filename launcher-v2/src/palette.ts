@@ -9,7 +9,7 @@ export type Swatch = { h: number; s: number }; // hue 0-360, saturation 0-1
 export const APP_SWATCH: Record<string, Swatch> = {
   netflix: { h: 356, s: 0.75 },
   hbo: { h: 262, s: 0.6 },
-  xbox: { h: 122, s: 0.55 },
+  youtube: { h: 8, s: 0.8 },
   browser: { h: 214, s: 0.65 },
   steam: { h: 208, s: 0.5 },
   windows: { h: 204, s: 0.7 },
@@ -90,7 +90,7 @@ export function paletteVars({ h, s }: Swatch): Record<string, string> {
     "--k-base": hsl(h, c * 0.42, 0.055),
     "--k-panel": hsl(h, c * 0.32, 0.105),
     "--k-panel-2": hsl(h, c * 0.28, 0.145),
-    "--k-glass": hsl(h, c * 0.32, 0.105, 0.72),
+    "--k-glass": hsl(h, c * 0.32, 0.105, 0.94), // near solid: no glass (round 19)
     "--k-line": hsl(h, c * 0.4, 0.85, 0.16),
     "--k-accent": hsl(h, accentS, accentL),
     "--k-accent-ink": hsl(h, c * 0.5, 0.05),

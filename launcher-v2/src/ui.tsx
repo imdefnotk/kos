@@ -288,7 +288,7 @@ export function Art({
   );
 }
 export function AppMark({ kind, mark }: { kind: string; mark: string }) {
-  const icon: Record<string, IconName> = { browser: "globe", steam: "steam", windows: "windows" };
+  const icon: Record<string, IconName> = { browser: "globe", steam: "steam", windows: "windows", youtube: "screen" };
   return (
     <span className={`app-mark app-${kind}`}>{icon[kind] ? <Icon name={icon[kind]} /> : mark}</span>
   );

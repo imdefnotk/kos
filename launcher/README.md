@@ -23,7 +23,7 @@ Note: the first time you open it through the helper, your launcher settings (the
 
 **In a normal window:** double-click `index.html`. Good for quick checks. In this mode, Chrome may block Netflix and the other apps from opening when you press A on a controller. The `.cmd` file avoids that.
 
-Works without internet. Only the app tiles (Netflix, HBO Max, Xbox Bulut Oyun, İnternet) and Store installs need a connection, and they show a Turkish message when you are offline.
+Works without internet. Only the app tiles (Netflix, HBO Max, YouTube, İnternet) and Store installs need a connection, and they show a Turkish message when you are offline.
 
 ## Controls
 

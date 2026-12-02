@@ -14,6 +14,7 @@ import { BluetoothPanel, WifiPanel, dialogBack } from "./connect";
 import { APP_SWATCH, NEUTRAL, paletteVars, swatchOf } from "./palette";
 import { DOCK, neighbour } from "./dock";
 import { AccountMenu, Avatar, ProfilePanel, readUser, saveUser } from "./account";
+import { oskActive } from "./osk";
 import { DockShape } from "./DockShape";
 import {
   AppMark,
@@ -475,6 +476,8 @@ export default function App() {
         }
         return false;
       }
+      // Round 18: the on-screen keyboard reads the controller itself; B still goes back
+      if (oskActive.current && action !== "B") return true;
       if (action === "MENU") {
         setDialog(dialog === "power" ? null : "power");
         return true;
@@ -888,7 +891,7 @@ export default function App() {
                         ? library.length
                           ? `library-${pageGames[pageGames.length - 1]?.appid}`
                           : "empty-store"
-                        : "store-xbox"
+                        : "store-youtube"
                 }
               >
                 <Avatar avatar={user.avatar} />

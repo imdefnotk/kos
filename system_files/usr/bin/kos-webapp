@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
-# K.OS web tiles (Xbox Game Pass, Netflix, HBO Max, Web Browser).
+# K.OS web tiles (Netflix, HBO Max, YouTube, Web Browser).
 # Uses Google Chrome (Flatpak) because Netflix and HBO Max need its built-in DRM (Widevine).
 #
 # Usage: kos-webapp <app|browser> <url> [profile-name]
 #   app     = full screen, no address bar (streaming tiles)
 #   browser = full screen normal browser
+#   tv      = like app, but the site sees a smart TV, so YouTube shows its own
+#             TV screen (youtube.com/tv), made for a remote. The controller is
+#             a TV remote then (kos-remote --tv).
 # Each tile gets its own profile so every tile runs as its own window and
 # Steam can tell when you close it.
 set -uo pipefail
@@ -32,11 +35,19 @@ PROFILE_DIR="${HOME}/.var/app/${BROWSER_ID}/kos-profiles/${PROFILE}"
 mkdir -p "${PROFILE_DIR}"
 
 # Controller as a TV remote with a pointer (see /usr/libexec/kos-remote).
-# Not for Xbox Bulut Oyun: cloud games need the real controller.
-# $$ stays the same process after "exec" below, so the remote stops when the app closes.
+# Not for Xbox Bulut Oyun (removed for now): cloud games need the real controller.
+# $ stays the same process after "exec" below, so the remote stops when the app closes.
+REMOTE_FLAGS=()
+[ "${MODE}" = "tv" ] && REMOTE_FLAGS=(--tv)
 if [ "${PROFILE}" != "gamepass" ] && [ -x /usr/libexec/kos-remote ]; then
-    /usr/libexec/kos-remote --parent $$ >"${XDG_RUNTIME_DIR:-/tmp}/kos-remote.log" 2>&1 &
+    /usr/libexec/kos-remote --parent $ "${REMOTE_FLAGS[@]}" >"${XDG_RUNTIME_DIR:-/tmp}/kos-remote.log" 2>&1 &
 fi
+
+# Tell K.OS Home this app is open, also when Steam started it (a Steam tile),
+# not K.OS Home: the Quick Menu and the K.OS keyboard (Xbox + Y) look here.
+# $$ stays the same after "exec", so the file names the browser's process.
+MARK_DIR="${XDG_RUNTIME_DIR:-/tmp}/kos-webapps"
+mkdir -p "${MARK_DIR}" && echo "$$" > "${MARK_DIR}/${PROFILE}"
 
 FLAGS=(
     "--user-data-dir=${PROFILE_DIR}"
@@ -50,7 +61,13 @@ if [ "${KOS_GAMESCOPE:-}" = "1" ]; then
     FLAGS+=("--ozone-platform=x11")
 fi
 
-if [ "${MODE}" = "app" ]; then
+if [ "${MODE}" = "tv" ]; then
+    # A smart TV browser name (Samsung Tizen). Without it YouTube sends a computer
+    # back from youtube.com/tv to the normal site. Check it still works after
+    # YouTube changes: the TV screen has big tiles and its own on-screen keyboard.
+    TV_AGENT="Mozilla/5.0 (SMART-TV; Linux; Tizen 6.0) AppleWebKit/537.36 (KHTML, like Gecko) 76.0.3809.146/6.0 TV Safari/537.36"
+    exec flatpak run "${BROWSER_ID}" "${FLAGS[@]}" "--user-agent=${TV_AGENT}" "--app=${URL}"
+elif [ "${MODE}" = "app" ]; then
     exec flatpak run "${BROWSER_ID}" "${FLAGS[@]}" "--app=${URL}"
 else
     exec flatpak run "${BROWSER_ID}" "${FLAGS[@]}" "${URL}"

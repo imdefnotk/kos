@@ -18,6 +18,8 @@
 // $XDG_RUNTIME_DIR/kos-home.sock, one command per line:
 //   from kos-input:  menu  (Xbox button tap: open or close the Quick Menu)
 //                    home  (Xbox button hold: K.OS Home)
+//                    keyboard (Xbox button + Y: the K.OS keyboard, only over a
+//                    web app; Steam and games keep Steam's own keyboard)
 //                    close (close the Quick Menu)
 //   from kos-boot-windows (Steam tile under gamescope):
 //                    windows (K.OS Home in front, power menu on "Windows'a Geç")
@@ -75,6 +77,9 @@ const SOCKET = path.join(process.env.XDG_RUNTIME_DIR || '/tmp', 'kos-home.sock')
 let win = null;
 let menuWin = null;
 let menuOpen = false;
+// Round 18: the Quick Menu window shows only the K.OS keyboard. It never takes
+// the keyboard focus then: the app keeps it, so the keys we send reach the app.
+let keyboardMode = false;
 let menuShownAt = 0;
 let menuReady = false;
 const linkClients = new Set();
@@ -668,7 +673,7 @@ function createMenuWindow() {
   });
   // Clicking or Alt+Tab to another window closes the menu
   menuWin.on('blur', () => {
-    if (menuOpen && Date.now() - menuShownAt > 400) { hideMenu(false); }
+    if (menuOpen && !keyboardMode && Date.now() - menuShownAt > 400) { hideMenu(false); }
   });
   const wc = menuWin.webContents;
   wc.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -746,6 +751,41 @@ function showMenu() {
   updateUi();
 }
 
+// The K.OS keyboard over a web app (Xbox + Y, or "Klavye" in the Quick Menu).
+// Same window as the Quick Menu, shown without taking the focus.
+function showKeyboard() {
+  if (!homeLoaded) { return; }
+  if (!menuWin) { createMenuWindow(); }
+  if (!menuReady) {
+    menuWin.webContents.once('did-finish-load', () => showKeyboard());
+    return;
+  }
+  // Only the Yeni Quick Menu has the keyboard. The Klasik one would hide itself
+  // and leave the controller stuck on an invisible window.
+  if (!isYeniUrl(menuWin.webContents.getURL())) { return; }
+  const fromMenu = menuOpen && !keyboardMode;
+  hideToken += 1;
+  keyboardMode = true;
+  menuOverHome = false;
+  menuOpen = true;
+  menuShownAt = Date.now();
+  menuWin.webContents.send('kos-menu-keyboard');
+  if (GAMESCOPE) {
+    if (!menuWin.isVisible()) { menuWin.showInactive(); }
+    const visible = () => {};
+    focusAction('menu-show', visible, visible);
+  } else {
+    menuWin.setFocusable(false);
+    if (!menuWin.isVisible()) { menuWin.showInactive(); }
+    if (!menuWin.isFullScreen()) { menuWin.setFullScreen(true); }
+    // Opened from the Quick Menu, which had the focus: hand it back to the app
+    if (fromMenu) { kwinAction('KOS Resume Game'); }
+  }
+  padReset();
+  tellInput('menu-open');
+  updateUi();
+}
+
 // giveBack: the Quick Menu closes to go back to what it covered (B, Xbox tap,
 // "Oyuna dön", screenshot, Steam overlay). If that was a game or app, ask for it
 // by name: left alone, the window manager put K.OS Home in front instead.
@@ -759,6 +799,7 @@ let hideToken = 0;
 function hideMenu(giveBack) {
   if (!menuOpen) { return; }
   menuOpen = false;
+  keyboardMode = false;
   hideToken += 1;
   const token = hideToken;
   padReset();
@@ -774,6 +815,7 @@ function hideMenu(giveBack) {
         focusAction('menu-hide', gone, gone);
       } else {
         menuWin.hide();
+        menuWin.setFocusable(true); // after the keyboard: the Quick Menu takes the focus again
       }
     }
   };
@@ -811,6 +853,7 @@ function handleLink(line) {
   else if (cmd === 'home') { goHome(); }
   else if (cmd === 'close') { hideMenu(true); }
   else if (cmd === 'steam') { steamMenuAt = Date.now(); }
+  else if (cmd === 'keyboard') { keyboardOverWebapp(); }
   else if (cmd === 'windows') {
     goHome();
     setTimeout(() => { if (alive(win)) { win.webContents.send('kos-open', 'windows'); } }, 400);
@@ -860,11 +903,30 @@ function startLink() {
   server.listen(SOCKET, () => { try { fs.chmodSync(SOCKET, 0o600); } catch (e) { /* fine */ } });
 }
 
+// Xbox + Y: the keyboard only over a K.OS web app (Netflix, İnternet, YouTube).
+// In Steam and in games, Steam's own keyboard is the one to use.
+async function keyboardOverWebapp() {
+  if (keyboardMode) { hideMenu(true); return; }
+  const r = await runningState();
+  // A web app opened from its Steam tile runs as a non-Steam game: Steam gives
+  // those ids of 2^31 and up. A real Steam game in front keeps Steam's keyboard.
+  const steamGame = r && r.appid > 0 && r.appid < 2147483648;
+  if (r && r.ok && r.webapps && !steamGame) { showKeyboard(); }
+}
+
+const KEY_COMBO = /^KEY_[A-Z0-9_]+(\+KEY_[A-Z0-9_]+){0,3}$/;
+
 ipcMain.on('kos-menu', (e, action, arg) => {
   if (!menuWin || e.sender !== menuWin.webContents) { return; }
   if (action === 'close' || action === 'resume') { hideMenu(true); }
   else if (action === 'home') { goHome(); }
   else if (action === 'keys') { pressKeys(String(arg || '')); }
+  else if (action === 'keyboard') { showKeyboard(); }
+  else if (action === 'type') {
+    // keyboard mode only: one key press for the app in front
+    const combo = String(arg || '');
+    if (keyboardMode && KEY_COMBO.test(combo)) { tellInput('key ' + combo); }
+  }
 });
 
 app.whenReady().then(() => {

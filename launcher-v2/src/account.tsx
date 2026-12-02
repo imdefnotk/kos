@@ -144,7 +144,7 @@ export function ProfilePanel({
     <div className="profile-panel">
       <div className="profile-hero">
         <Avatar avatar={user.avatar} className="is-large" />
-        <FocusButton id="profile-name" className="profile-name" onClick={() => (setTyping(true), focusSoon("key-1-0"))}>
+        <FocusButton id="profile-name" className="profile-name" onClick={() => setTyping(true)}>
           <span>
             {name}
             <small>Adını değiştir</small>

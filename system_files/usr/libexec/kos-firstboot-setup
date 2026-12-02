@@ -39,7 +39,9 @@ if efibootmgr 2>/dev/null | grep -qi "Windows Boot Manager"; then
 else
     rm -f "${APPS_DIR}/kos-windows.desktop"
 fi
-write_launcher kos-gamepass.desktop "Xbox Bulut Oyun" "/usr/bin/kos-webapp app https://www.xbox.com/play gamepass" "${ART}/xcloud/icon.png" "Game;"
+# Xbox Bulut Oyun is out for now (round 18); remove the old launcher
+rm -f "${APPS_DIR}/kos-gamepass.desktop"
+write_launcher kos-youtube.desktop "YouTube" "/usr/bin/kos-webapp tv https://www.youtube.com/tv youtube" "${ART}/youtube/icon.png" "AudioVideo;Video;"
 write_launcher kos-netflix.desktop  "Netflix"         "/usr/bin/kos-webapp app https://www.netflix.com netflix" "${ART}/netflix/icon.png" "AudioVideo;"
 write_launcher kos-hbo.desktop      "HBO Max"         "/usr/bin/kos-webapp app https://www.hbomax.com hbomax" "${ART}/hbomax/icon.png" "AudioVideo;"
 write_launcher kos-browser.desktop  "İnternet"        "/usr/bin/kos-webapp browser https://www.google.com browser" "${ART}/browser/icon.png" "Network;WebBrowser;"

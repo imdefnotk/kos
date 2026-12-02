@@ -16,6 +16,7 @@ import { Icon, type IconName } from "./ui";
 import { T } from "./strings";
 import { DEV } from "./dev";
 import { DevOverlay } from "./DevOverlay";
+import { Osk } from "./osk";
 
 type Control = "home" | "capture" | "sound" | "mic" | "controller" | "net" | "downloads" | "power";
 type Zone = "now" | "panel" | "bar";
@@ -70,6 +71,9 @@ const goHome = () => shell()?.menu?.("home");
 
 export default function QuickMenu() {
   const [open, setOpen] = useState(!window.kos?.onMenu); // a plain browser shows it at once
+  // Round 18: the window shows only the K.OS keyboard, over a web app (Xbox + Y,
+  // or "Klavye" here); its keys go to the app as real key presses
+  const [keyboard, setKeyboard] = useState(false);
   const [q, setQ] = useState<LiveQuick | null>(null);
   const [control, setControl] = useState<Control>("sound");
   const [zone, setZone] = useState<Zone>("now");
@@ -124,7 +128,7 @@ export default function QuickMenu() {
       return;
     }
     if (!game) {
-      const kind = { hbomax: "hbo", xcloud: "xbox" }[webapp?.id ?? ""] ?? webapp?.id ?? "";
+      const kind = { hbomax: "hbo" }[webapp?.id ?? ""] ?? webapp?.id ?? "";
       apply(paletteVars(APP_SWATCH[kind] ?? NEUTRAL));
       return;
     }
@@ -153,6 +157,7 @@ export default function QuickMenu() {
     : webapp
       ? [
           { id: "resume", label: `${webapp.name} uygulamasına dön`, primary: true, run: close },
+          { id: "keyboard", label: "Klavye", run: () => shell()?.menu?.("keyboard") },
           { id: "home", label: "Ana Ekran", run: goHome },
           {
             id: "quit",
@@ -262,8 +267,8 @@ export default function QuickMenu() {
   })();
 
   // Keep the latest state for the input listener (it is registered once)
-  const live = useRef({ zone, nowIndex, panelIndex, control, nowButtons, panel, armed, open, sound });
-  live.current = { zone, nowIndex, panelIndex, control, nowButtons, panel, armed, open, sound };
+  const live = useRef({ zone, nowIndex, panelIndex, control, nowButtons, panel, armed, open, sound, keyboard });
+  live.current = { zone, nowIndex, panelIndex, control, nowButtons, panel, armed, open, sound, keyboard };
 
   const runBar = (id: Control) => {
     if (id === "home") goHome();
@@ -283,6 +288,7 @@ export default function QuickMenu() {
     window.addEventListener("storage", setProfile);
     const show = () => {
       setProfile();
+      setKeyboard(false);
       setOpen(true);
       setZone("now");
       setNowIndex(0);
@@ -295,11 +301,18 @@ export default function QuickMenu() {
     };
     window.kos?.onMenu?.((what) => {
       if (what === "show") show();
+      else if (what === "keyboard") {
+        setProfile();
+        setKeyboard(true);
+        setOpen(true);
+        playSound("menu-open");
+      }
       else {
         setOpen((was) => {
           if (was) closeSound();
           return false;
         });
+        setKeyboard(false);
         // Reset while hidden (round 13a), so the next open never shows the
         // old state for a moment before it changes
         setZone("now");
@@ -324,6 +337,14 @@ export default function QuickMenu() {
     const stop = subscribeInput((action: InputAction) => {
       const s = live.current;
       if (!s.open) return;
+      // keyboard mode: the keyboard reads every button itself, B closes it
+      if (s.keyboard) {
+        if (action === "B") {
+          closeSound();
+          close();
+        }
+        return;
+      }
       const index = CONTROLS.findIndex((c) => c.id === s.control);
       const edge = (dir: InputAction) => {
         if (dir === "UP" || dir === "DOWN" || dir === "LEFT" || dir === "RIGHT")
@@ -444,7 +465,12 @@ export default function QuickMenu() {
 
   const battery = q?.batteries[0]?.percent ?? null;
   return (
-    <main className={`qm ${open ? "is-open" : ""} ${shell()?.blur ? "has-blur" : ""}`} aria-hidden={!open}>
+    <main className={`qm ${open ? "is-open" : ""} ${keyboard ? "is-keyboard" : ""} ${shell()?.blur ? "has-blur" : ""}`} aria-hidden={!open}>
+      {keyboard && open && (
+        <div className="qm-osk">
+          <Osk mode="keys" onSend={(combo) => shell()?.menu?.("type", combo)} />
+        </div>
+      )}
       <div className="qm-shade" />
       <div className="qm-clock">
         <span>{time.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</span>

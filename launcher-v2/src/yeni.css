@@ -7,7 +7,7 @@
   --k-base: #080b12;
   --k-panel: #151c2b;
   --k-panel-2: #1b2336;
-  --k-glass: rgba(21, 28, 43, 0.55);
+  --k-glass: rgba(21, 28, 43, 0.94);
   --k-line: rgba(255, 255, 255, 0.08);
   --k-accent: #526fff;
   --k-accent-ink: #ffffff;
@@ -21,7 +21,7 @@
   --k-base: #0d090a;
   --k-panel: #1e1216;
   --k-panel-2: #28181d;
-  --k-glass: rgba(30, 18, 22, 0.58);
+  --k-glass: rgba(30, 18, 22, 0.94);
   --k-accent: #ff334f;
   --k-accent-ink: #ffffff;
   --k-glow: rgba(255, 51, 79, 0.32);
@@ -32,7 +32,7 @@
   --k-base: #0a0a0c;
   --k-panel: #141417;
   --k-panel-2: #1f1f23;
-  --k-glass: rgba(20, 20, 23, 0.55);
+  --k-glass: rgba(20, 20, 23, 0.94);
   --k-accent: #f4f4f5;
   --k-accent-ink: #0a0a0c;
   --k-glow: rgba(244, 244, 245, 0.18);
@@ -45,7 +45,7 @@
   --k-base: #09090b;
   --k-panel: #18181b;
   --k-panel-2: #232327;
-  --k-glass: rgba(24, 24, 27, 0.82);
+  --k-glass: rgba(24, 24, 27, 0.94);
   --k-line: rgba(255, 255, 255, 0.08);
   --k-accent: #f4f4f5;
   --k-accent-ink: #09090b;
@@ -116,9 +116,8 @@
   animation: k-ping 1.8s ease-out 2;
 }
 .toast {
-  background: color-mix(in srgb, var(--k-panel) 88%, transparent);
+  background: color-mix(in srgb, var(--k-panel) 96%, transparent);
   border-color: var(--k-line);
-  backdrop-filter: blur(2rem);
   box-shadow: 0 1.6rem 4rem rgba(0, 0, 0, 0.45);
 }
 .k-launch {
@@ -169,7 +168,7 @@
 .app-world { --k-app-tint: #1e2638; }
 .app-world[data-kind="netflix"] { --k-app-tint: #2a0f1a; }
 .app-world[data-kind="hbo"] { --k-app-tint: #1c1636; }
-.app-world[data-kind="xbox"] { --k-app-tint: #0f2618; }
+.app-world[data-kind="youtube"] { --k-app-tint: #2a1010; }
 .app-world[data-kind="browser"] { --k-app-tint: #142040; }
 .app-world .k-monogram {
   position: absolute;
@@ -251,7 +250,6 @@
   place-items: center;
   background: var(--k-glass);
   border: 0.1rem solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(1.8rem);
   font-size: 1.6rem;
   letter-spacing: 0.15rem;
 }
@@ -313,7 +311,6 @@
   border-radius: 2.6rem;
   background: var(--k-glass);
   border: 0.1rem solid var(--k-line);
-  backdrop-filter: blur(2.4rem);
 }
 .k-dock-app {
   width: 5.9rem;
@@ -339,7 +336,7 @@
 .k-app-netflix .app-mark { color: #ff4a5e; }
 .k-app-hbo .app-mark { color: #d9d3ff; font-size: 1.6rem; }
 .k-app-hbo.is-selected .app-mark { font-size: 2.3rem; }
-.k-app-xbox .app-mark { color: #9be3b0; }
+.k-app-youtube .app-mark { color: #ff9b9b; }
 .k-app-browser .app-mark { color: var(--k-soft); }
 
 /* ---------- Home: slim status pills ---------- */
@@ -361,7 +358,6 @@
   border-radius: 1.5rem;
   background: var(--k-glass);
   border: 0.1rem solid rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(2rem);
   font-size: 1.4rem;
   color: var(--k-text);
 }
@@ -388,9 +384,8 @@
 .library-card {
   background: var(--k-glass);
   border-color: var(--k-line);
-  backdrop-filter: blur(2.4rem);
 }
-.dialog-shade { background: color-mix(in srgb, var(--k-base) 70%, transparent); backdrop-filter: blur(1.2rem); }
+.dialog-shade { background: color-mix(in srgb, var(--k-base) 82%, transparent); }
 .primary-button { background: #f2f4f8; color: #080b12; }
 .page-heading h1 > span, .eyebrow-dot { color: var(--k-red); }
 
@@ -447,9 +442,8 @@
 }
 .qm-row { display: flex; gap: 1.9rem; height: 27.8rem; }
 .qm-now, .qm-panel, .qm-bar {
-  background: color-mix(in srgb, var(--k-panel) 72%, transparent);
+  background: color-mix(in srgb, var(--k-panel) 94%, transparent);
   border: 0.1rem solid var(--k-line);
-  backdrop-filter: blur(2.6rem);
 }
 .qm-now {
   flex: none;
@@ -685,9 +679,8 @@
   gap: 2.2rem;
   padding: 0.7rem 0.8rem 0.7rem 2.2rem;
   border-radius: 99rem;
-  background: color-mix(in srgb, var(--k-base) 68%, transparent);
+  background: color-mix(in srgb, var(--k-base) 92%, transparent);
   border: 0.1rem solid var(--k-line);
-  backdrop-filter: blur(1.6rem);
 }
 .tray-network .icon, .tray-battery .icon { width: 2.3rem; height: 2.3rem; color: var(--k-text); }
 
@@ -718,9 +711,8 @@
   gap: 2.2rem;
   padding: 0.7rem 2rem;
   border-radius: 99rem;
-  background: color-mix(in srgb, var(--k-base) 72%, transparent);
+  background: color-mix(in srgb, var(--k-base) 92%, transparent);
   border: 0.1rem solid var(--k-line);
-  backdrop-filter: blur(1.6rem);
 }
 .input-hints > span { color: var(--k-text); }
 .pad-key { width: 2.1rem; height: 2.1rem; font-size: 1.1rem; font-weight: 700; border-width: 0.15rem; color: var(--k-text); }
@@ -731,7 +723,6 @@
 .k-pill {
   background: transparent;
   border-color: transparent;
-  backdrop-filter: none;
   font-size: 1.6rem;
   color: var(--k-muted);
   padding: 0 1.6rem;
@@ -743,7 +734,7 @@
 /* App dock: a soft brand tint behind each app, and the chosen app's name above it */
 .k-app-netflix { background: linear-gradient(160deg, rgba(229, 9, 20, 0.22), var(--k-base)); }
 .k-app-hbo { background: linear-gradient(160deg, rgba(120, 90, 255, 0.22), var(--k-base)); }
-.k-app-xbox { background: linear-gradient(160deg, rgba(34, 197, 94, 0.2), var(--k-base)); }
+.k-app-youtube { background: linear-gradient(160deg, rgba(239, 68, 68, 0.2), var(--k-base)); }
 .k-app-browser { background: linear-gradient(160deg, rgba(56, 140, 248, 0.2), var(--k-base)); }
 .k-app-steam { background: linear-gradient(160deg, rgba(96, 140, 220, 0.2), var(--k-base)); }
 .k-app-steam .app-mark { color: #b9cdf2; }
@@ -919,45 +910,102 @@
 .connect-list .icon { width: 2rem; height: 2rem; color: var(--k-soft); flex: none; }
 .connect-list small { font-size: 1.2rem; color: var(--k-muted); }
 .connect-signal { font: 600 1.4rem/1 "Space Grotesk", sans-serif; color: var(--k-muted); }
-.k-keyboard { display: flex; flex-direction: column; gap: 0.9rem; }
-.k-keyboard-field {
+/* Round 18: the K.OS keyboard (osk.tsx), Türkçe Q like Steam's keyboard.
+   Colors from the profile tokens, so it follows Renk profili. */
+.osk { display: flex; flex-direction: column; gap: 1rem; }
+/* typing in a dialog: the dialog grows to a full keyboard width */
+.system-dialog:has(.osk) { width: min(124rem, 94vw); }
+.osk-field {
   display: flex;
   align-items: center;
-  height: 5.6rem;
-  padding: 0 2rem;
-  margin-bottom: 1rem;
+  gap: 1.6rem;
+  min-height: 6rem;
+  padding: 0.8rem 2rem;
   border-radius: 1.2rem;
-  background: rgba(255, 255, 255, 0.05);
+  background: color-mix(in srgb, var(--k-panel-2) 70%, transparent);
   border: 0.1rem solid var(--k-line);
-  font: 500 2.2rem/1 Inter, sans-serif;
-  letter-spacing: 0.1rem;
-  overflow: hidden;
-  white-space: pre;
 }
-.k-keyboard-field > i { width: 0.2rem; height: 2.6rem; margin-left: 0.3rem; background: var(--k-accent); animation: k-breathe 1.2s steps(2) infinite; }
-.k-keyboard-row { display: flex; justify-content: center; gap: 0.8rem; }
-.k-keyboard-row > .focusable {
-  min-width: 5.2rem;
-  height: 5.2rem;
-  padding: 0 1.2rem;
+.osk-label { flex: none; max-width: 40%; font-size: 1.4rem; color: var(--k-muted); }
+.osk-value { flex: 1; min-width: 0; overflow: hidden; white-space: pre; font: 500 2.4rem/1.2 Inter, sans-serif; letter-spacing: 0.05rem; }
+.osk-caret { display: inline-block; width: 0.22rem; height: 2.8rem; margin: 0 0.1rem; vertical-align: -0.5rem; background: var(--k-accent); animation: k-breathe 1.2s steps(2) infinite; }
+.osk-hint { flex: none; display: inline-flex; align-items: center; gap: 0.8rem; font-size: 1.4rem; color: var(--k-muted); }
+.osk-bar { display: flex; justify-content: space-between; align-items: center; padding: 0 0.4rem; font-size: 1.6rem; font-weight: 600; color: var(--k-soft); }
+.osk-rows { display: flex; flex-direction: column; gap: 0.7rem; }
+.osk-row { display: flex; gap: 0.7rem; }
+.osk-key {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 5.6rem;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.8rem;
+  white-space: nowrap;
   border-radius: 1rem;
-  background: rgba(255, 255, 255, 0.05);
+  background: color-mix(in srgb, var(--k-panel-2) 85%, transparent);
   border: 0.1rem solid var(--k-line);
-  font-size: 1.9rem;
+  color: var(--k-soft);
+  font: 600 2.1rem/1 Inter, sans-serif;
+  transition: transform 140ms var(--k-ease), background-color 140ms var(--k-ease), box-shadow 140ms var(--k-ease), color 140ms var(--k-ease);
 }
-.k-keyboard-row.is-actions { margin-top: 0.8rem; }
-.k-keyboard-row.is-actions > .focusable { font-size: 1.5rem; }
-.k-keyboard-row > .is-wide { flex: 1; }
-.k-keyboard-row > .is-on { background: color-mix(in srgb, var(--k-accent) 22%, transparent); }
-.k-keyboard-row > .is-primary { background: #f2f4f8; color: #080b12; font-weight: 600; padding: 0 2.6rem; }
-[data-profile="sade"] .k-keyboard-row > .focusable,
-[data-profile="sade"] .k-keyboard-field { border-radius: 0.4rem; }
-[data-profile="sade"] .k-keyboard-row > .is-primary { border-left: 0.3rem solid var(--k-red); }
-@media (prefers-reduced-motion: reduce) { .k-keyboard-field > i { animation: none; } }
+.osk-key.is-mod { background: color-mix(in srgb, var(--k-panel) 90%, transparent); font-size: 1.55rem; }
+.osk-key.is-primary { background: color-mix(in srgb, var(--k-accent) 28%, var(--k-panel)); }
+.osk-corner { position: absolute; left: 0.8rem; top: 0.5rem; font-size: 1.2rem; font-weight: 600; color: var(--k-muted); }
+.osk-pad {
+  flex: none;
+  min-width: 2.2rem;
+  height: 2.2rem;
+  padding: 0 0.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: 1.1rem;
+  background: var(--k-soft);
+  color: var(--k-base);
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+/* the controller cursor: accent key, a lift and a glow, never lost */
+.osk-key.is-focused {
+  z-index: 1;
+  background: var(--k-accent);
+  color: var(--k-accent-ink);
+  box-shadow: 0 0 0 0.25rem var(--k-accent), 0 0 2.4rem var(--k-glow), 0 1rem 2rem rgb(0 0 0 / 0.35);
+  transform: scale(1.04);
+}
+.osk-key.is-focused .osk-corner { color: inherit; opacity: 0.65; }
+.osk-key.is-on { background: color-mix(in srgb, var(--k-accent) 40%, var(--k-panel)); color: var(--k-soft); }
+.osk-key.is-on.is-focused { background: var(--k-accent); color: var(--k-accent-ink); }
+.osk-key.is-pressed { transform: scale(0.94); transition-duration: 60ms; }
+.osk-key:disabled { opacity: 0.3; cursor: default; }
+[data-profile="sade"] .osk-key,
+[data-profile="sade"] .osk-field { border-radius: 0.4rem; }
+[data-profile="sade"] .osk-key.is-focused { background: var(--k-soft); color: var(--k-base); box-shadow: 0 0 0 0.25rem #fff; }
+@media (prefers-reduced-motion: reduce) {
+  .osk-caret { animation: none; }
+  .osk-key { transition: none; }
+  .osk-key.is-focused, .osk-key.is-pressed { transform: none; }
+}
+
+/* In the Quick Menu over a web app: docked at the bottom (Taşı: at the top),
+   the app stays visible above it */
+.qm.is-keyboard .qm-shade,
+.qm.is-keyboard .qm-clock,
+.qm.is-keyboard .qm-sheet { display: none; }
+.qm-osk {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 1.4rem 3rem 2rem;
+  background: color-mix(in srgb, var(--k-base) 88%, transparent);
+  border-top: 0.1rem solid var(--k-line);
+  box-shadow: 0 -2rem 5rem rgb(0 0 0 / 0.45);
+  animation: k-osk-in 260ms var(--k-ease) both;
+}
+.qm-osk:has(.osk.is-top) { bottom: auto; top: 0; border-top: 0; border-bottom: 0.1rem solid var(--k-line); animation-name: k-osk-in-top; }
+@keyframes k-osk-in { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes k-osk-in-top { from { transform: translateY(-100%); } to { transform: none; } }
 
 /* ================= Round 14: fluid moments =================
    One glide for things that travel (plates, the dock growing), the same
@@ -998,7 +1046,6 @@
   padding: 0 2.4rem 1.5rem; /* DOCK.pad in dock.ts */
   background: none;
   border: 0; /* the box must be exactly the path's 14.1rem (no squash) */
-  backdrop-filter: none;
 }
 .k-dock-shape {
   position: absolute;
@@ -1187,7 +1234,7 @@
   --k-base: hsl(228 5% 5.5%);
   --k-panel: hsl(228 3.8% 10.5%);
   --k-panel-2: hsl(228 3.4% 14.5%);
-  --k-glass: hsl(228 3.8% 10.5% / 0.72);
+  --k-glass: hsl(228 3.8% 10.5% / 0.94);
   --k-line: hsl(228 4.8% 85% / 0.16);
   --k-accent: hsl(228 12% 70%);
   --k-accent-ink: hsl(228 6% 5%);

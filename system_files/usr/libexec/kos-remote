@@ -18,10 +18,14 @@ the controller into a TV remote with a pointer:
   View (Back)    Escape (leave full-screen video)
   R3 (press RS)  right click
 
+With --tv (YouTube, which runs its own TV screen): no pointer. The left stick
+and the D-pad are arrow keys, A is Enter, B is back (Escape), hold B still
+closes the app. Like a smart TV remote.
+
 It is started by kos-webapp and stops by itself when that app closes.
 Xbox Bulut Oyun does not use it, because cloud games need the real controller.
 
-Usage: kos-remote --parent <pid>
+Usage: kos-remote --parent <pid> [--tv]
 """
 
 import argparse
@@ -68,9 +72,11 @@ ARROWS = {"up": e.KEY_UP, "down": e.KEY_DOWN, "left": e.KEY_LEFT, "right": e.KEY
 class Remote:
     """Turns controller events into keyboard and mouse actions. `out` is the virtual device."""
 
-    def __init__(self, out, clock=time.monotonic):
+    def __init__(self, out, clock=time.monotonic, tv=False):
         self.out = out
         self.clock = clock
+        self.tv = tv
+        self.stick_dir = None     # tv: the left stick's arrow
         self.axes = {}            # (device, code) -> -1.0 .. 1.0
         self.dpad = {}            # direction -> pressed
         self.repeat_dir = None
@@ -126,14 +132,21 @@ class Remote:
         if value == 2:  # key repeat from the driver
             return
         if code == e.BTN_SOUTH:
-            self.key(e.BTN_LEFT, 1 if down else 0)
+            if self.tv:
+                if down:
+                    self.tap(e.KEY_ENTER)
+            else:
+                self.key(e.BTN_LEFT, 1 if down else 0)
         elif code == e.BTN_EAST:
             if down:
                 self.b_down_at = self.clock()
                 self.b_closed = False
             else:
                 if self.b_down_at is not None and not self.b_closed:
-                    self.tap(e.KEY_LEFTALT, e.KEY_LEFT)       # browser back
+                    if self.tv:
+                        self.tap(e.KEY_ESC)                    # TV screen: back
+                    else:
+                        self.tap(e.KEY_LEFTALT, e.KEY_LEFT)   # browser back
                 self.b_down_at = None
         elif code in BTN_X_CODES:
             if down:
@@ -163,10 +176,25 @@ class Remote:
         scaled = (mag - DEADZONE) / (1.0 - DEADZONE)
         return (scaled * scaled) * (1 if best > 0 else -1)
 
+    def stick_arrows(self):
+        """tv: the left stick as ONE arrow, the stronger direction, like the D-pad."""
+        x, y = self.stick(e.ABS_X), self.stick(e.ABS_Y)
+        want = None
+        if max(abs(x), abs(y)) > 0.25:  # after the dead zone and the curve: about half a push
+            want = ("right" if x > 0 else "left") if abs(x) > abs(y) else ("down" if y > 0 else "up")
+        if want != self.stick_dir:
+            if self.stick_dir:
+                self.set_dpad(self.stick_dir, False)
+            if want:
+                self.set_dpad(want, True)
+            self.stick_dir = want
+
     def tick(self, dt):
         now = self.clock()
         moved = False
-        for i, (code, rel, speed) in enumerate((
+        if self.tv:
+            self.stick_arrows()
+        for i, (code, rel, speed) in enumerate(() if self.tv else (
             (e.ABS_X, e.REL_X, POINTER_SPEED),
             (e.ABS_Y, e.REL_Y, POINTER_SPEED),
             (e.ABS_RY, e.REL_WHEEL, -SCROLL_SPEED),
@@ -258,6 +286,7 @@ def alive(pid):
 def main():
     ap = argparse.ArgumentParser(description="K.OS remote mode")
     ap.add_argument("--parent", type=int, required=True, help="stop when this process ends")
+    ap.add_argument("--tv", action="store_true", help="TV screen: arrows and Enter, no pointer")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
 
@@ -276,7 +305,7 @@ def main():
         log.error("cannot create the virtual keyboard and mouse: %s", err)
         return 1
 
-    remote = Remote(out)
+    remote = Remote(out, tv=args.tv)
     devices = {}
     absinfo = {}
     last_scan = 0.0

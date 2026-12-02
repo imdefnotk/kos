@@ -30,10 +30,15 @@ ART_DIR = "/usr/share/kos/artwork"
 KOS_TILES = [
     ("windows", "Windows'a Geç", "/usr/bin/kos-boot-windows", "", ["Switch to Windows"]),
     ("xcloud", "Xbox Bulut Oyun", "/usr/bin/kos-webapp", "app https://www.xbox.com/play gamepass", ["Xbox Game Pass"]),
+    ("youtube", "YouTube", "/usr/bin/kos-webapp", "tv https://www.youtube.com/tv youtube", []),
     ("netflix", "Netflix", "/usr/bin/kos-webapp", "app https://www.netflix.com netflix", ["Netflix"]),
     ("hbomax", "HBO Max", "/usr/bin/kos-webapp", "app https://www.hbomax.com hbomax", ["HBO Max"]),
     ("browser", "İnternet", "/usr/bin/kos-webapp", "browser https://www.google.com browser", ["Web Browser"]),
 ]
+
+# Tiles taken off for now: an existing one is removed from Steam (round 18:
+# Xbox Bulut Oyun). Take the key out of this set to bring the tile back.
+RETIRED = {"xcloud"}
 
 # Steam artwork file names (by tile ID) and the K.OS picture for each
 ART_FILES = [("{id}p.png", "portrait.png"), ("{id}.png", "wide.png"), ("{id}_hero.png", "hero.png")]
@@ -166,7 +171,7 @@ def apply_tiles(shortcuts, with_windows=True):
     ids = {}
     for key, name, exe, opts, _old in KOS_TILES:
         e = found.get(key)
-        if key == "windows" and not with_windows:
+        if key in RETIRED or (key == "windows" and not with_windows):
             if e is not None:
                 kept.remove(e)
             continue

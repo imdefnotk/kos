@@ -10,7 +10,7 @@ export type Result = { ok: boolean; error?: string };
 const APP_IDS: Record<string, string> = {
   netflix: "netflix",
   hbo: "hbomax",
-  xbox: "xcloud",
+  youtube: "youtube",
   browser: "browser",
   steam: "steam",
 };

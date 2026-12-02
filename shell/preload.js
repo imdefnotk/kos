@@ -2,8 +2,10 @@
 //   introDone()           the startup video is finished (intro screen)
 //   homeReady()           K.OS Home (Yeni) has drawn its first screen; without it
 //                         the shell falls back to Klasik after 10 s
-//   menu(action, arg)     Quick Menu: close, resume, home, keys (for example 'KEY_LEFTSHIFT+KEY_TAB')
-//   onMenu(callback)      Quick Menu: called with 'show' or 'hide'
+//   menu(action, arg)     Quick Menu: close, resume, home, keys (for example 'KEY_LEFTSHIFT+KEY_TAB'),
+//                         keyboard (show the K.OS keyboard over the web app),
+//                         type (keyboard mode: press 'KEY_LEFTSHIFT+KEY_A' in the app)
+//   onMenu(callback)      Quick Menu: called with 'show', 'keyboard' (keyboard only) or 'hide'
 //   onPad(callback)       controller from kos-input: called with (button, down),
 //                         button is A B X Y LB RB LT RT VIEW MENU LS RS UP DOWN LEFT RIGHT,
 //                         or with (null, false) when every button must count as up
@@ -22,6 +24,7 @@ contextBridge.exposeInMainWorld('kos', {
   onMenu: (cb) => {
     ipcRenderer.on('kos-menu-show', () => cb('show'));
     ipcRenderer.on('kos-menu-hide', () => cb('hide'));
+    ipcRenderer.on('kos-menu-keyboard', () => cb('keyboard'));
   },
   onPad: (cb) => {
     ipcRenderer.on('kos-pad', (e, name, down) => cb(String(name), !!down));

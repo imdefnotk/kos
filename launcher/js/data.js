@@ -99,9 +99,10 @@ window.KOS_DATA = {
       desc: 'Dizi ve filmler. Tam ekran açılır, kumandayla kullanılır.'
     },
     {
-      id: 'xcloud', name: 'Xbox Bulut Oyun', url: 'https://www.xbox.com/play', net: true,
-      color: '#17663F', icon: 'cloud',
-      desc: 'Game Pass oyunlarını indirmeden, buluttan oyna.'
+      // Xbox Bulut Oyun is out for now (round 18)
+      id: 'youtube', name: 'YouTube', url: 'https://www.youtube.com/tv', net: true,
+      color: '#8F2A1D', icon: 'play',
+      desc: 'Videolar, televizyondaki gibi. Kumandayla kullanılır.'
     },
     {
       id: 'browser', name: 'İnternet', url: 'https://www.google.com', net: true,
@@ -128,7 +129,7 @@ window.KOS_DATA = {
 
   gamesNote: 'Örnek kütüphane. Gerçek oyunların için K.OS Home\'u yardımcı programla aç.',
 
-  home: ['kuzey-isigi', 'demir-hat', 'gece-surusu', 'app:netflix', 'app:hbomax', 'app:xcloud', 'library'],
+  home: ['kuzey-isigi', 'demir-hat', 'gece-surusu', 'app:netflix', 'app:hbomax', 'app:youtube', 'library'],
 
   storeCategories: [
     { id: 'hepsi', name: 'Hepsi' },

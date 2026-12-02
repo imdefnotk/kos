@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FocusButton, Icon } from "./ui";
 import * as actions from "./actions";
-import { subscribeInput } from "./input";
+import { Osk } from "./osk";
 import { playSound } from "./sound";
 import { T } from "./strings";
 
@@ -94,7 +94,7 @@ export function WifiPanel({ notify, onDone }: { notify: Notify; onDone: () => vo
                 net.current
                   ? notify(T.wifiAlready)
                   : net.secure && !net.known
-                    ? (setTyping(net), focusSoon("key-1-0"))
+                    ? setTyping(net)
                     : connect(net)
               }
             >
@@ -117,21 +117,7 @@ export function WifiPanel({ notify, onDone }: { notify: Notify; onDone: () => vo
   );
 }
 
-// Turkish Q, letters and a symbol page. X deletes, Y adds a space.
-const LETTERS = [
-  ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
-  ["q", "w", "e", "r", "t", "y", "u", "ı", "o", "p", "ğ", "ü"],
-  ["a", "s", "d", "f", "g", "h", "j", "k", "l", "ş", "i"],
-  ["z", "x", "c", "v", "b", "n", "m", "ö", "ç", ".", "-"],
-];
-const SYMBOLS = [
-  ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
-  ["!", "@", "#", "$", "%", "&", "*", "(", ")", "_", "+", "="],
-  ["/", "?", ":", ";", "'", '"', ",", "~", "^", "|", "\\"],
-  ["<", ">", "[", "]", "{", "}", "`", "€", "£", ".", "-"],
-];
-
-// Round 17: also types the player name (Profil): shown text, a start value, "Kaydet"
+// The K.OS keyboard (osk.tsx) in text mode: Wi-Fi passwords, the player name
 export function Keyboard({
   label,
   busy,
@@ -149,68 +135,8 @@ export function Keyboard({
   max?: number;
   submitLabel?: string;
 }) {
-  const [text, setText] = useState(initial);
-  const [upper, setUpper] = useState(false);
-  const [symbols, setSymbols] = useState(false);
-  const [shown, setShown] = useState(!secret);
-  const add = (key: string) => setText((value) => (value.length < max ? value + key : value));
-  const erase = () => setText((value) => value.slice(0, -1));
-  useEffect(
-    () =>
-      subscribeInput((action) => {
-        if (action === "X") {
-          erase();
-          playSound("move");
-        } else if (action === "Y") {
-          add(" ");
-          playSound("move");
-        }
-      }),
-    [],
-  );
-  const rows = symbols ? SYMBOLS : LETTERS;
   return (
-    <div className="k-keyboard">
-      <p className="dialog-description">{label}</p>
-      <div className="k-keyboard-field" aria-live="polite">
-        {shown ? text : "•".repeat(text.length)}
-        <i />
-      </div>
-      {rows.map((row, r) => (
-        <div className="k-keyboard-row" key={r}>
-          {row.map((key, c) => {
-            const value = upper ? key.toLocaleUpperCase("tr") : key;
-            return (
-              <FocusButton id={`key-${r}-${c}`} key={c} data-sound="move" onClick={() => add(value)}>
-                {value}
-              </FocusButton>
-            );
-          })}
-        </div>
-      ))}
-      <div className="k-keyboard-row is-actions">
-        <FocusButton id="key-upper" className={upper ? "is-on" : ""} onClick={() => setUpper(!upper)}>
-          Büyük harf
-        </FocusButton>
-        <FocusButton id="key-symbols" className={symbols ? "is-on" : ""} onClick={() => setSymbols(!symbols)}>
-          !#?
-        </FocusButton>
-        <FocusButton id="key-space" className="is-wide" onClick={() => add(" ")}>
-          Boşluk <b className="pad-key">Y</b>
-        </FocusButton>
-        <FocusButton id="key-erase" onClick={erase}>
-          Sil <b className="pad-key">X</b>
-        </FocusButton>
-        {secret && (
-          <FocusButton id="key-show" onClick={() => setShown(!shown)}>
-            {shown ? "Gizle" : "Göster"}
-          </FocusButton>
-        )}
-        <FocusButton id="key-done" className="is-primary" disabled={busy} data-once onClick={() => onSubmit(text)}>
-          {submitLabel}
-        </FocusButton>
-      </div>
-    </div>
+    <Osk mode="text" label={label} busy={busy} onSubmit={onSubmit} secret={secret} initial={initial} max={max} submitLabel={submitLabel} />
   );
 }
 
