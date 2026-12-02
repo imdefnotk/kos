@@ -53,6 +53,8 @@ export const T = {
   uiSounds: "Arayüz sesleri",
   uiSoundsOn: "Açık",
   uiSoundsOff: "Kapalı",
+  music: "Arka plan müziği",
+  musicNote: "Ana Ekran'da çalar. Bir oyun veya uygulama açıkken susar.",
   noBattery: "Pil bilgisi yok",
   battery: (percent: number) => `Pil %${percent}`,
   storageSoon: "Depolama bilgisi yakında",

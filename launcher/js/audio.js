@@ -11,6 +11,9 @@
 
   To use your own music instead, put a file named ambient.mp3 (or ambient.ogg)
   in the launcher's audio folder. It then loops in place of the generated music.
+
+  K.OS Home (Yeni) uses this player for its music too, with its own loop:
+  start({ dir: '/audio/', track: 'kos-yeni-ambient.ogg', ... }).
 */
 (function () {
   'use strict';
@@ -33,6 +36,8 @@
   var timer = null;
   var track = null;
   var trackChecked = false;
+  var trackDir = 'audio/';
+  var trackName = 'kos-idle-ambient.ogg';
 
   function freq(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
 
@@ -189,7 +194,7 @@
   function findTrack(done) {
     if (trackChecked) { done(); return; }
     trackChecked = true;
-    var names = ['audio/ambient.mp3', 'audio/ambient.ogg', 'audio/kos-idle-ambient.ogg'];
+    var names = [trackDir + 'ambient.mp3', trackDir + 'ambient.ogg', trackDir + trackName];
     var i = 0;
     (function next() {
       if (i >= names.length || !window.fetch) { done(); return; }
@@ -223,6 +228,8 @@
       musicOn = opts.music !== false;
       uiOn = opts.ui !== false;
       level = LEVELS[opts.level] ? opts.level : 'orta';
+      if (opts.dir) { trackDir = opts.dir; }
+      if (opts.track) { trackName = opts.track; }
       this.setTheme(opts.theme || '#E5322D');
       if (!setup()) { return; }
       findTrack(function () {

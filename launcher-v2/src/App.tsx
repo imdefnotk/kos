@@ -4,7 +4,7 @@ import { games as sampleGames, apps as sampleApps, quickMenuData, systemSample, 
 import * as actions from "./actions";
 import { useNavigation, rememberFocus, rememberedFocus, bump } from "./navigation";
 import { watchHold, watchPresses, setInputGate } from "./input";
-import { playSound, setSoundsOn, soundsOn } from "./sound";
+import { musicOn, playSound, setMusicOn, setSoundsOn, soundsOn } from "./sound";
 import { loadLibrary, loadQuick, loadRunning, signalReady, type LiveLibrary, type LiveQuick } from "./live";
 import { T } from "./strings";
 import { DEV } from "./dev";
@@ -123,6 +123,7 @@ export default function App() {
   const [liveRunning, setLiveRunning] = useState<{ appid: number; name: string } | null>(null);
   const [quick, setQuick] = useState<LiveQuick | null>(null);
   const [uiSounds, setUiSounds] = useState(soundsOn);
+  const [music, setMusic] = useState(musicOn);
   // Color profile (Ayarlar > Ekran): mavi, kirmizi or grafit, shared with the Quick Menu
   const [profile, setProfileState] = useState(readProfile);
   const setProfile = (next: Profile) => {
@@ -1350,6 +1351,12 @@ export default function App() {
                   setSoundsOn(on);
                   setUiSounds(on);
                   if (on) playSound("toggle-on");
+                }}
+                music={music}
+                onMusic={(on) => {
+                  setMusicOn(on);
+                  setMusic(on);
+                  playSound(on ? "toggle-on" : "toggle-off");
                 }}
               />
             )}

@@ -34,6 +34,8 @@ type Props = {
   avatar: number;
   uiSounds: boolean;
   onUiSounds: (on: boolean) => void;
+  music: boolean;
+  onMusic: (on: boolean) => void;
   profile: Profile;
   onProfile: (profile: Profile) => void;
   onConnect: (what: "wifi" | "bluetooth") => void;
@@ -59,6 +61,8 @@ export function SettingsView({
   avatar,
   uiSounds,
   onUiSounds,
+  music,
+  onMusic,
   profile,
   onProfile,
   onConnect,
@@ -222,6 +226,20 @@ export function SettingsView({
                 </span>
                 <strong>{uiSounds ? T.uiSoundsOn : T.uiSoundsOff}</strong>
               </FocusButton>
+              <FocusButton
+                id="setting-music"
+                className="settings-action-row"
+                left="category-sound"
+                data-sound="none"
+                onClick={() => onMusic(!music)}
+              >
+                <span>
+                  <Icon name="headphones" />
+                  {T.music}
+                </span>
+                <strong>{music ? T.uiSoundsOn : T.uiSoundsOff}</strong>
+              </FocusButton>
+              <p className="settings-note">{T.musicNote}</p>
               {!live && (
                 <p className="settings-note">
                   Değişiklikler örnek önizlemeye uygulanır. Donanım kontrolü için sistem bağlantısı
