@@ -66,6 +66,8 @@ LINUX_APPS = {
     "spotify": ["/usr/bin/kos-webapp", "app", "https://open.spotify.com", "spotify"],
     "browser": ["/usr/bin/kos-webapp", "browser", "https://www.google.com", "browser"],
     "steam": ["steam", "steam://open/bigpicture"],
+    # Epic, GOG and Amazon games (round 25; Flatpak from kos-flatpak-setup)
+    "heroic": ["/usr/libexec/kos-heroic"],
     "windows": ["/usr/bin/kos-boot-windows"],
     # Developer tile (Claude on the console while testing); remove before retail
     "firefox": ["/usr/libexec/kos-firefox", "https://claude.ai"],
@@ -1078,16 +1080,12 @@ def sound_change(body):
 def net_state():
     if IS_WINDOWS or not shutil.which("nmcli"):
         return None
-    st = {"type": None, "name": "", "signal": None, "online": None, "ip": ""}
-    dev = ""
+    st = {"type": None, "name": "", "signal": None, "online": None}
     _, out = _run(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device"])
     for f in map(nm_fields, (out or "").splitlines()):
         if len(f) == 4 and f[2] == "connected" and f[1] in ("ethernet", "wifi"):
             if st["type"] != "ethernet":  # cable wins
-                dev, st["type"], st["name"] = f[0], f[1], f[3]
-    if dev:
-        _, out = _run(["nmcli", "-g", "IP4.ADDRESS", "device", "show", dev])
-        st["ip"] = (out or "").split("|")[0].strip().split("/")[0]
+                st["type"], st["name"] = f[1], f[3]
     if st["type"] == "wifi":
         _, out = _run(["nmcli", "-t", "-f", "IN-USE,SIGNAL", "device", "wifi", "list", "--rescan", "no"])
         for line in (out or "").splitlines():

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# K.OS: Heroic Games Launcher tile (Epic, GOG and Amazon games). Installed as a
+# Flatpak by kos-flatpak-setup; K.OS's window rules open it full screen.
+set -uo pipefail
+APP="com.heroicgameslauncher.hgl"
+if flatpak info "${APP}" >/dev/null 2>&1; then
+    exec flatpak run "${APP}"
+fi
+exit 1

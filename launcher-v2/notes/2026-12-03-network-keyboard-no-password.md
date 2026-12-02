@@ -10,9 +10,9 @@ Follows [[2026-12-03-open-apps-tabs-copy]].
 
 ## Ayarlar > İnternet ve Bluetooth
 
-- Under the network name: signal and IP ("Sinyal %72, IP 192.168.1.20", or
-  "Kablolu, IP ..."). The helper's `net_state` now gives `ip` (nmcli
-  `IP4.ADDRESS`); `live.ts` builds the line (`netDetail`).
+- Under the network name: the signal ("Sinyal %72", or "Kablolu ağ");
+  `live.ts` builds the line (`netDetail`). The IP address was shown too and
+  was taken out in round 25 (screenshots and streams would show it).
 - Wi-Fi list: A on the current or a saved network opens its own view:
   Bağlantıyı kes (`nmcli connection down`) or Bağlan, and Unut
   (`nmcli connection delete`, the password goes too). New networks connect

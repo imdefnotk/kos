@@ -353,6 +353,7 @@
 .k-app-hbo.is-selected .app-mark { font-size: 2.3rem; }
 .k-app-youtube .app-mark { color: #ff9b9b; }
 .k-app-spotify .app-mark { color: #8fe6ad; }
+.k-app-heroic .app-mark { color: #8fdcea; }
 .k-app-browser .app-mark { color: var(--k-soft); }
 
 /* ---------- Home: slim status pills ---------- */
@@ -754,6 +755,7 @@
 .k-app-spotify { background: linear-gradient(160deg, rgba(34, 197, 94, 0.2), var(--k-base)); }
 .k-app-browser { background: linear-gradient(160deg, rgba(56, 140, 248, 0.2), var(--k-base)); }
 .k-app-steam { background: linear-gradient(160deg, rgba(96, 140, 220, 0.2), var(--k-base)); }
+.k-app-heroic { background: linear-gradient(160deg, rgba(34, 180, 210, 0.2), var(--k-base)); }
 .k-app-steam .app-mark { color: #b9cdf2; }
 .k-app-windows .app-mark { color: #9fd2ff; }
 .k-dock-app { position: relative; }

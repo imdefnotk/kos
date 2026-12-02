@@ -604,6 +604,9 @@
 .app-spotify {
   color: #7ee0a1;
 }
+.app-heroic {
+  color: #7fd8e8;
+}
 .app-mark > .icon {
   width: 4.8rem;
   height: 4.8rem;
@@ -1258,6 +1261,9 @@
 }
 .store-spotify .store-art {
   background: linear-gradient(135deg, #243a2c, #19261e);
+}
+.store-heroic .store-art {
+  background: linear-gradient(135deg, #22363c, #18242a);
 }
 .store-browser .store-art {
   background: linear-gradient(135deg, #26333c, #1b232e);

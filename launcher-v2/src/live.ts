@@ -96,7 +96,7 @@ type HelperQuick = {
     outputs: { id: number; name: string; default: boolean }[];
     mic?: { muted: boolean } | null;
   } | null;
-  net: { type: string | null; name: string; online: string | null; signal?: number | null; ip?: string } | null;
+  net: { type: string | null; name: string; online: string | null; signal?: number | null } | null;
   batteries: { name: string; percent: number | null }[];
   pads: unknown[];
   downloads?: { name: string; percent: number }[];
@@ -110,13 +110,10 @@ export function isOnline(connectivity: string | null) {
   return connectivity !== "none" && connectivity !== "limited";
 }
 
-// Round 24: "Kablolu, IP 192.168.1.20" or "Sinyal %72, IP 192.168.1.20"
+// Round 24: "Kablolu" or "Sinyal %72". No IP address on screen (round 25):
+// screenshots and streams would show it.
 function netDetail(net: NonNullable<HelperQuick["net"]>) {
-  const parts = [
-    net.type === "ethernet" ? "Kablolu" : net.signal != null ? `Sinyal %${net.signal}` : "",
-    net.ip ? `IP ${net.ip}` : "",
-  ];
-  return parts.filter(Boolean).join(", ");
+  return net.type === "ethernet" ? "Kablolu ağ" : net.signal != null ? `Sinyal %${net.signal}` : "";
 }
 
 export async function loadQuick(): Promise<LiveQuick | null> {

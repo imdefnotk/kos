@@ -14,6 +14,7 @@ const APP_IDS: Record<string, string> = {
   spotify: "spotify",
   browser: "browser",
   steam: "steam",
+  heroic: "heroic",
 };
 
 async function post(path: string, body?: unknown, timeoutMs = 8000): Promise<Result> {

@@ -135,6 +135,15 @@ export const apps = [
     needsNet: false,
   },
   {
+    id: "heroic",
+    name: "Heroic",
+    mark: "",
+    kind: "heroic",
+    installed: true,
+    description: "Epic, GOG ve Amazon oyunların.",
+    needsNet: false,
+  },
+  {
     id: "windows",
     name: "Windows'a Geç",
     mark: "",

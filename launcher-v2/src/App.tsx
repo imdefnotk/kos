@@ -1340,7 +1340,7 @@ export default function App() {
                 live={live}
                 online={online}
                 netName={live ? quick?.net?.wifi || "" : quickMenuData.net.wifi}
-                netDetail={live ? quick?.net?.detail : "Sinyal %72, IP 192.168.1.20"}
+                netDetail={live ? quick?.net?.detail : "Sinyal %72"}
                 battery={battery}
                 profileName={profileName}
                 avatar={user.avatar}

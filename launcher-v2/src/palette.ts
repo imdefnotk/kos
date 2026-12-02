@@ -13,6 +13,7 @@ export const APP_SWATCH: Record<string, Swatch> = {
   spotify: { h: 142, s: 0.6 },
   browser: { h: 214, s: 0.65 },
   steam: { h: 208, s: 0.5 },
+  heroic: { h: 190, s: 0.55 },
   windows: { h: 204, s: 0.7 },
 };
 export const NEUTRAL: Swatch = { h: 228, s: 0.12 };

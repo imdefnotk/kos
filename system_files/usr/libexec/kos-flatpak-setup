@@ -1,18 +1,23 @@
 #!/usr/bin/env bash
-# K.OS: install the browser used by the web tiles (Google Chrome from Flathub).
-# Runs as the system at every boot. If Chrome is already installed it only
-# re-applies the controller setting and exits. If the download fails (for
+# K.OS: install the apps K.OS needs from Flathub: Google Chrome (the web
+# tiles) and Heroic Games Launcher (Epic, GOG and Amazon games, round 25).
+# Runs as the system at every boot. What is already installed is skipped; then
+# it only re-applies the controller setting and exits. If a download fails (for
 # example Wi-Fi is not ready) it exits with an error and systemd retries later.
 set -uo pipefail
 
 APP="com.google.Chrome"
 
-if ! flatpak info --system "${APP}" >/dev/null 2>&1; then
-    flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || exit 1
-    flatpak install --system -y --noninteractive flathub "${APP}" || exit 1
-fi
+for app in "${APP}" com.heroicgameslauncher.hgl; do
+    if ! flatpak info --system "${app}" >/dev/null 2>&1; then
+        flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || exit 1
+        flatpak install --system -y --noninteractive flathub "${app}" || exit 1
+    fi
+done
 
 # Lets Chrome detect game controllers (needed for Xbox Cloud Gaming)
 flatpak override --system --filesystem=/run/udev:ro "${APP}" || true
+# The same for Heroic's games (controllers in Epic and GOG games)
+flatpak override --system --filesystem=/run/udev:ro com.heroicgameslauncher.hgl || true
 
 exit 0
