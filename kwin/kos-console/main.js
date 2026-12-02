@@ -24,7 +24,11 @@
 //  6. The Quick Menu ("K.OS Hızlı Menü", Xbox button tap) stays on top of
 //     everything; when it closes, the game or app it covered is in front again.
 //
-// Left alone: the Steam client, KDE tools and dialogs, Konsole, pop-ups,
+//  7. Konsole (Ctrl+Alt+T, the owner's recovery path): comes to the front on
+//     K.OS Home's screen, stays above it and keeps the focus while it is open
+//     (K.OS Home taking the focus hands it back). Minimize or close it to leave.
+//
+// Left alone: the Steam client, KDE tools and dialogs, pop-ups,
 // tiny windows (launchers, splash screens).
 //
 // The build copies this file into /usr/share/kwin/scripts/kos-console/contents/code/main.js
@@ -209,10 +213,9 @@ function rememberApp(w) {
 }
 
 function resumeGame() {
-    var w = topApp(null);
-    if (!w && lastApp && !lastApp.deleted) {
-        w = lastApp;
-    }
+    // The last game or app that was really in front first: a Proton game (Dark
+    // Souls 3) can fail isApp, and then an older Netflix window behind it won.
+    var w = lastApp && !lastApp.deleted ? lastApp : topApp(null);
     print("kos-console: resume " + (w ? cls(w) + " \"" + String(w.caption || "").slice(0, 40) + "\"" : "nothing to resume"));
     if (w) {
         if (w.minimized) {
@@ -298,8 +301,35 @@ function keyboardOff() {
     });
 }
 
+function isKonsole(w) {
+    return !!w && !w.deleted && cls(w).indexOf("konsole") !== -1 && w.normalWindow;
+}
+
+function openKonsole() {
+    var list = workspace.stackingOrder;
+    for (var i = list.length - 1; i >= 0; i--) {
+        if (isKonsole(list[i]) && !list[i].minimized) {
+            return list[i];
+        }
+    }
+    return null;
+}
+
+function setupKonsole(w) {
+    var home = homeWindow();
+    if (home && w.output !== home.output) {
+        workspace.sendClientToScreen(w, home.output);
+    }
+    w.keepAbove = true;
+    workspace.activeWindow = w;
+}
+
 function onWindowAdded(w) {
     if (!w) {
+        return;
+    }
+    if (isKonsole(w)) {
+        setupKonsole(w);
         return;
     }
     if (isMenu(w)) {
@@ -386,6 +416,13 @@ for (var j = 0; j < existing.length; j++) {
 // Trace: which window is in front (shows up in ~/.local/state/kos/session.log
 // and in kos-diag). Helps find what takes focus while a game is starting.
 workspace.windowActivated.connect(function (w) {
+    // Konsole keeps the focus over K.OS Home (a full screen K.OS Home with the
+    // focus would cover it again)
+    var konsole = isHome(w) ? openKonsole() : null;
+    if (konsole) {
+        workspace.activeWindow = konsole;
+        return;
+    }
     rememberApp(w);
     if (!w) {
         print("kos-console: active window: none");

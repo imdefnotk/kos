@@ -44,4 +44,21 @@ screen height / 720, so the page is laid out like a 720p TV screen (1.5 at
 screen); 1.5 if it cannot be read. YouTube (TV mode) and İnternet are left as
 they were. Not checked on the console yet.
 
+## Round 21b: "Oyuna dön" and Konsole
+
+- "Oyuna dön" opened Netflix instead of Dark Souls 3: `resumeGame` took the
+  top window that passes `isApp`, and a Proton game can fail it, so an older
+  Netflix window behind it won. Now the last game or app that was really in
+  front (`lastApp`) comes first.
+- Konsole (Ctrl+Alt+T) could not come up over K.OS Home: the full screen K.OS
+  Home with the focus sits above it. Now Konsole moves to K.OS Home's screen,
+  stays above, and gets the focus back whenever K.OS Home takes it. Minimize or
+  close Konsole to get back to K.OS Home.
+- Spotify's Linux app (Flathub `com.spotify.Client`) not used for now (owner
+  to decide): it has the
+  same mouse layout as the web player, Spotify does not support it officially,
+  and putting it on a console we sell needs Spotify's OK.
+
+Not checked on the console yet.
+
 Related: [Keyboard and YouTube](2026-12-02-keyboard-and-youtube.md)
