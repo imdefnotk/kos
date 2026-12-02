@@ -27,8 +27,9 @@ import {
   formatPlaytime,
 } from "./ui";
 import { SettingsView } from "./Settings";
+import { NewsView } from "./News";
 
-type Screen = "home" | "library" | "store" | "settings";
+type Screen = "home" | "library" | "news" | "store" | "settings";
 type Dialog = "power" | "windows" | "options" | "sort" | "capture" | "wifi" | "bluetooth" | "account" | "profile" | null;
 type HomeItem =
   | { type: "game"; game: Game; resume: boolean }
@@ -37,6 +38,7 @@ export type Tone = "ok" | "error" | "notice";
 const sections: { id: Screen; label: string }[] = [
   { id: "home", label: "Ana Ekran" },
   { id: "library", label: "Oyunlar" },
+  { id: "news", label: "Haberler" },
   { id: "store", label: "Mağaza" },
 ];
 const sorts = [
@@ -566,7 +568,9 @@ export default function App() {
                       : "empty-store"
                     : screen === "store"
                       ? "store-netflix"
-                      : `category-${category}`,
+                      : screen === "news"
+                        ? "news-0"
+                        : `category-${category}`,
     (linked, count) => {
       setControllerLink((previous) => {
         if (previous.linked === linked && previous.count === count) return previous;
@@ -841,7 +845,9 @@ export default function App() {
                           : "empty-store"
                         : screen === "store"
                           ? "store-netflix"
-                          : `category-${category}`
+                          : screen === "news"
+                            ? "news-0"
+                            : `category-${category}`
                   }
                   onClick={() => chooseSection(section.id)}
                   // TV style: the highlighted tab is the page, so Down goes into
@@ -906,7 +912,9 @@ export default function App() {
                         ? library.length
                           ? `library-${pageGames[pageGames.length - 1]?.appid}`
                           : "empty-store"
-                        : "store-youtube"
+                        : screen === "news"
+                          ? "news-0"
+                          : "store-youtube"
                 }
               >
                 <Avatar avatar={user.avatar} />
@@ -1261,6 +1269,8 @@ export default function App() {
                 )}
               </section>
             )}
+
+            {screen === "news" && <NewsView live={live} online={online} notify={notify} />}
 
             {screen === "store" && (
               <section className="content-page store-page">

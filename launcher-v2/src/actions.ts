@@ -47,6 +47,14 @@ export function openApp(id: string) {
   return post(`/api/open/${helperId}`);
 }
 
+// Round 27: Haberler (deals, free games, news of your games)
+export async function news() {
+  return getJson<import("./News").NewsData>("/api/news");
+}
+export function openNews(kind: "steam" | "page", value: number | string) {
+  return post("/api/news/open", { kind, value });
+}
+
 export function resumeGame() {
   return post("/api/game/resume");
 }

@@ -1,3 +1,5 @@
+import type { NewsData } from "./News";
+
 export type Game = {
   appid: number;
   name: string;
@@ -175,4 +177,26 @@ export const systemSample = {
   storageUsedGB: 642.8,
   storageTotalGB: 1000,
   screenshots: 12,
+};
+
+// Round 27: Haberler in the browser preview (on the console the helper fills it)
+export const sampleNews: NewsData = {
+  at: 1796299200,
+  deals: [
+    { appid: 1174180, name: "Red Dead Redemption 2", discount: 75, price: 14.99, oldPrice: 59.99, currency: "USD", until: 1796666400, image: "/api/art/1174180/header" },
+    { appid: 1091500, name: "Cyberpunk 2077", discount: 70, price: 13.49, oldPrice: 44.99, currency: "USD", until: 1796950800, image: "/api/art/1091500/header" },
+    { appid: 1245620, name: "ELDEN RING", discount: 40, price: 35.99, oldPrice: 59.99, currency: "USD", until: 1796950800, image: "/api/art/1245620/header" },
+    { appid: 374320, name: "DARK SOULS III", discount: 75, price: 14.99, oldPrice: 59.99, currency: "USD", until: 1796950800, image: "/api/art/374320/header" },
+    { appid: 2420110, name: "Horizon Forbidden West Complete Edition", discount: 33, price: 39.99, oldPrice: 59.99, currency: "USD", until: 1796950800, image: "/api/art/2420110/header" },
+  ],
+  free: [
+    { name: "Bread and Fred", when: "now", from: 1795708800, until: 1796313600, image: "", url: "https://store.epicgames.com/tr/free-games" },
+    { name: "Firestone Idle RPG", when: "now", from: 1795708800, until: 1796313600, image: "", url: "https://store.epicgames.com/tr/free-games" },
+    { name: "Strange Antiquities", when: "soon", from: 1796313600, until: 1796918400, image: "", url: "https://store.epicgames.com/tr/free-games" },
+  ],
+  updates: [
+    { appid: 1245620, game: "ELDEN RING", title: "Patch 1.16 notes", text: "Balance changes for weapons and spells, fixes for online play and a few bosses.", date: 1796212800, url: "https://store.steampowered.com/news/app/1245620" },
+    { appid: 2420110, game: "Horizon Forbidden West", title: "Update 1.5.80", text: "Better performance on more graphics cards and fixed stutter in Plainsong.", date: 1795953600, url: "https://store.steampowered.com/news/app/2420110" },
+    { appid: 374320, game: "DARK SOULS III", title: "Servers are back", text: "Online play is open again on PC. Thanks for waiting.", date: 1795435200, url: "https://store.steampowered.com/news/app/374320" },
+  ],
 };

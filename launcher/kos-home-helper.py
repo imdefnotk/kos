@@ -42,8 +42,9 @@ import subprocess
 import sys
 import threading
 import time
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import unquote, urlparse
+from urllib.parse import quote, unquote, urlparse
 
 VERSION = 2
 DEFAULT_PORT = 47800
@@ -1489,6 +1490,105 @@ def quiet_steam(seconds=30):
     threading.Thread(target=guard, daemon=True).start()
 
 
+# Round 26: games installed with Heroic (Epic, GOG, Amazon, added by hand) in
+# the K.OS game list. Heroic keeps each store's library (titles, pictures) in
+# store_cache and what is installed in each store's own file. Each game gets a
+# number above every Steam appid, so the screens treat it like a Steam game.
+HEROIC_APP = "com.heroicgameslauncher.hgl"
+HEROIC_DIRS = [os.path.join(os.path.expanduser("~"), ".var", "app", HEROIC_APP, "config", "heroic"),
+               os.path.join(os.path.expanduser("~"), ".config", "heroic")]
+HEROIC_BASE = 3_000_000_000
+HEROIC_PLAYED = os.path.join(os.path.expanduser("~"), ".local", "state", "kos", "heroic-played.json")
+
+
+def _read_json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def heroic_id(runner, app):
+    return HEROIC_BASE + zlib.crc32(("%s:%s" % (runner, app)).encode("utf-8")) % 1_000_000_000
+
+
+def heroic_games(root=None):
+    """Installed Heroic games: [{appid, runner, app, name, art}]. [] without Heroic."""
+    root = root or next((d for d in HEROIC_DIRS if os.path.isdir(d)), None)
+    if not root:
+        return []
+    read = lambda *p: _read_json(os.path.join(root, *p))  # noqa: E731
+    installed = {}
+    legendary = read("legendaryConfig", "legendary", "installed.json")
+    if isinstance(legendary, dict):
+        installed["legendary"] = set(legendary)
+    gog = read("gog_store", "installed.json")
+    if isinstance(gog, dict) and isinstance(gog.get("installed"), list):
+        installed["gog"] = {g.get("appName") for g in gog["installed"] if isinstance(g, dict)}
+    nile = read("nile_config", "nile", "installed.json")
+    if isinstance(nile, list):
+        installed["nile"] = {g.get("id") for g in nile if isinstance(g, dict)}
+    sideload = read("sideload_apps", "library.json") or read("store", "sideload_apps", "library.json")
+    played = _read_json(HEROIC_PLAYED) or {}
+    games, seen = [], set()
+    for runner, data, key in (("legendary", read("store_cache", "legendary_library.json"), "library"),
+                              ("gog", read("store_cache", "gog_library.json"), "games"),
+                              ("nile", read("store_cache", "nile_library.json"), "library"),
+                              ("sideload", sideload, "games")):
+        items = data.get(key) if isinstance(data, dict) else None
+        for g in items if isinstance(items, list) else []:
+            app = g.get("app_name") if isinstance(g, dict) else None
+            if not isinstance(app, str) or not app or (runner, app) in seen:
+                continue
+            # the store's own installed list wins; without one, Heroic's flag
+            if not (app in installed[runner] if runner in installed else g.get("is_installed")):
+                continue
+            seen.add((runner, app))
+            gid = heroic_id(runner, app)
+            games.append({"appid": gid, "runner": runner, "app": app,
+                          "name": str(g.get("title") or app),
+                          "lastPlayed": int(played.get(str(gid), 0)) if isinstance(played, dict) else 0,
+                          "playtimeMin": 0, "controller": None,
+                          "art": {"portrait": g.get("art_square") or g.get("art_cover"),
+                                  "hero": g.get("art_background") or g.get("art_cover"),
+                                  "logo": g.get("art_logo"),
+                                  "header": g.get("art_cover")}})
+    return games
+
+
+_heroic_cache = [0.0, []]
+
+
+def heroic_cached():
+    """heroic_games(), read again at most every 5 s (every picture asks for it)."""
+    if time.monotonic() - _heroic_cache[0] > 5:
+        _heroic_cache[:] = [time.monotonic(), heroic_games()]
+    return _heroic_cache[1]
+
+
+def heroic_game(appid):
+    if appid < HEROIC_BASE:
+        return None
+    return next((g for g in heroic_cached() if g["appid"] == appid), None)
+
+
+def launch_heroic(game):
+    """Starts the game through Heroic without its window (--no-gui)."""
+    url = "heroic://launch?appName=%s&runner=%s" % (quote(game["app"], safe=""), game["runner"])
+    run_detached(["flatpak", "run", HEROIC_APP, "--no-gui", url])
+    played = _read_json(HEROIC_PLAYED)
+    played = played if isinstance(played, dict) else {}
+    played[str(game["appid"])] = int(time.time())
+    try:
+        os.makedirs(os.path.dirname(HEROIC_PLAYED), exist_ok=True)
+        with open(HEROIC_PLAYED, "w", encoding="utf-8") as f:
+            json.dump(played, f)
+    except OSError:
+        pass  # only the "last played" order is lost
+    _heroic_cache[0] = 0.0  # the new order shows at once
+
+
 def run_detached(cmd):
     kwargs = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
     if IS_WINDOWS:
@@ -1534,12 +1634,15 @@ def desktop_mode():
 LAST_START = [-1000000.0]
 
 
-def open_app(app_id):
-    """Returns (handled, error). On Windows the launcher opens apps itself."""
+def open_app(app_id, url=None):
+    """Returns (handled, error). On Windows the launcher opens apps itself.
+    url: a page for the İnternet app (Haberler opens articles in it)."""
     if IS_WINDOWS:
         return False, None
     LAST_START[0] = time.monotonic()
     cmd = LINUX_APPS.get(app_id)
+    if cmd and url and app_id == "browser":
+        cmd = cmd[:2] + [url] + cmd[3:]
     if not cmd:
         return True, "unknown"
     exe = cmd[0] if os.path.isabs(cmd[0]) else shutil.which(cmd[0])
@@ -1573,6 +1676,168 @@ def open_app(app_id):
 WEBAPP_NAMES = {"netflix": "Netflix", "hbomax": "HBO Max", "youtube": "YouTube", "spotify": "Spotify", "browser": "İnternet"}
 WEBAPPS = {}
 WEBAPPS_LOCK = threading.Lock()
+
+
+# ---------------------------------------------------------------- Haberler (round 27)
+# Deals on Steam (Turkish prices), this week's free games on Epic, and the
+# official news (updates, patch notes) of the Steam games played last. All from
+# public pages that need no account or key. Fetched in the background at most
+# every 30 minutes; the last answer is kept on disk, so the page still has
+# something offline.
+NEWS_PATH = os.path.join(os.path.expanduser("~"), ".local", "state", "kos", "news.json")
+NEWS_EVERY_S = 30 * 60
+NEWS_HOSTS = ("store.steampowered.com", "steamcommunity.com", "steamstore-a.akamaihd.net", "store.epicgames.com")
+HTML_ENTITIES = {"amp": "&", "quot": '"', "#39": "'", "lt": "<", "gt": ">", "nbsp": " "}
+
+
+def _get_json(url, timeout=10):
+    from urllib.request import Request, urlopen
+    req = Request(url, headers={"User-Agent": "K.OS Home", "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.5"})
+    with urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8", "replace"))
+
+
+def news_text(raw, limit=220):
+    """Steam news bodies are BBCode or HTML: plain text, one paragraph, cut at a word."""
+    text = re.sub(r"\{STEAM_CLAN_IMAGE\}\S*|\[img\].*?\[/img\]|https?://\S+", " ", str(raw or ""), flags=re.S | re.I)
+    text = re.sub(r"<[^>]+>|\[/?[a-z0-9*]+(=[^\]]*)?\]", " ", text, flags=re.I)
+    text = re.sub(r"&(amp|quot|#39|lt|gt|nbsp);", lambda m: HTML_ENTITIES[m.group(1)], text)
+    text = re.sub(r"\s+", " ", text).strip()
+    if len(text) > limit:
+        text = text[:limit].rsplit(" ", 1)[0].rstrip(".,;:") + "..."
+    return text
+
+
+def steam_deals(data):
+    items = ((data or {}).get("specials") or {}).get("items") or []
+    deals, seen = [], set()
+    for it in items:
+        if not isinstance(it, dict) or not it.get("id") or not it.get("discounted") or it["id"] in seen:
+            continue
+        seen.add(it["id"])
+        deals.append({"appid": int(it["id"]), "name": str(it.get("name") or ""),
+                      "discount": int(it.get("discount_percent") or 0),
+                      "price": (it.get("final_price") or 0) / 100, "oldPrice": (it.get("original_price") or 0) / 100,
+                      "currency": it.get("currency") or "", "until": int(it.get("discount_expiration") or 0),
+                      "image": it.get("header_image") or it.get("large_capsule_image") or ""})
+    return deals[:12]
+
+
+def _iso_time(value):
+    from datetime import datetime
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
+
+
+def epic_free(data, now=None):
+    now = now or time.time()
+    out = []
+    store = (((data or {}).get("data") or {}).get("Catalog") or {}).get("searchStore") or {}
+    for el in store.get("elements") or []:
+        if not isinstance(el, dict):
+            continue
+        promos = el.get("promotions") or {}
+        for kind, key in (("now", "promotionalOffers"), ("soon", "upcomingPromotionalOffers")):
+            for group in promos.get(key) or []:
+                for offer in group.get("promotionalOffers") or []:
+                    if (offer.get("discountSetting") or {}).get("discountPercentage") != 0:
+                        continue
+                    start, end = _iso_time(offer.get("startDate")), _iso_time(offer.get("endDate"))
+                    if kind == "now" and not start <= now < end:
+                        continue
+                    images = {i.get("type"): i.get("url") for i in el.get("keyImages") or [] if isinstance(i, dict)}
+                    mappings = (el.get("catalogNs") or {}).get("mappings") or [{}]
+                    slug = (mappings[0] or {}).get("pageSlug") or el.get("productSlug")
+                    out.append({"name": str(el.get("title") or ""), "when": kind, "from": int(start), "until": int(end),
+                                "image": images.get("OfferImageWide") or images.get("DieselStoreFrontWide")
+                                or images.get("Thumbnail") or "",
+                                "url": ("https://store.epicgames.com/tr/p/%s" % slug) if slug
+                                else "https://store.epicgames.com/tr/free-games"})
+    out.sort(key=lambda g: (g["when"] != "now", g["from"]))
+    return out[:6]
+
+
+def steam_updates(appid, name, data):
+    out = []
+    for it in ((data or {}).get("appnews") or {}).get("newsitems") or []:
+        # feed_type 1: the game's own announcements on Steam (not press articles)
+        if not isinstance(it, dict) or it.get("feed_type") != 1 or not it.get("title"):
+            continue
+        out.append({"appid": appid, "game": name, "title": news_text(it["title"], 120),
+                    "text": news_text(it.get("contents")), "date": int(it.get("date") or 0),
+                    "url": it.get("url") or ""})
+    return out
+
+
+class News:
+    def __init__(self, steam):
+        self.steam = steam
+        self.lock = threading.Lock()
+        self.busy = False
+        saved = _read_json(NEWS_PATH)
+        self.data = saved if isinstance(saved, dict) else {"deals": [], "free": [], "updates": [], "at": 0}
+
+    def get(self):
+        with self.lock:
+            if not self.busy and time.time() - self.data.get("at", 0) > NEWS_EVERY_S:
+                self.busy = True
+                threading.Thread(target=self._fetch, daemon=True).start()
+            return dict(self.data, loading=self.busy)
+
+    def _fetch(self):
+        new = {}
+        try:
+            new["deals"] = steam_deals(_get_json("https://store.steampowered.com/api/featuredcategories?cc=tr&l=turkish"))
+        except Exception as e:  # noqa: BLE001 (offline or an odd answer: keep the old list)
+            log.info("news: steam deals not available: %s", e)
+        try:
+            new["free"] = epic_free(_get_json(
+                "https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=tr&country=TR"))
+        except Exception as e:  # noqa: BLE001
+            log.info("news: epic free games not available: %s", e)
+        games = sorted(self.steam.snapshot().get("games", []), key=lambda g: -g.get("lastPlayed", 0))[:8]
+        updates, failed = [], False
+        for g in games:
+            try:
+                updates += steam_updates(g["appid"], g["name"], _get_json(
+                    "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=%d&count=3&maxlength=600"
+                    "&format=json" % g["appid"]))
+            except Exception as e:  # noqa: BLE001
+                failed = True
+                log.info("news: updates for %d not available: %s", g["appid"], e)
+        if updates or not failed:
+            new["updates"] = sorted(updates, key=lambda u: -u["date"])[:12]
+        with self.lock:
+            self.busy = False
+            if not new:
+                self.data["at"] = int(time.time()) - NEWS_EVERY_S + 120  # offline: try again in 2 min
+                return
+            self.data = dict(self.data, **new)
+            self.data["at"] = int(time.time())
+            try:
+                os.makedirs(os.path.dirname(NEWS_PATH), exist_ok=True)
+                with open(NEWS_PATH + ".tmp", "w", encoding="utf-8") as f:
+                    json.dump(self.data, f)
+                os.replace(NEWS_PATH + ".tmp", NEWS_PATH)
+            except OSError:
+                pass
+
+
+def open_news(kind, value):
+    """A Steam deal opens its store page in Steam; an article or an Epic game
+    opens in the İnternet app (only Steam and Epic pages)."""
+    if kind == "steam":
+        if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+            return False
+        LAST_START[0] = time.monotonic()
+        open_steam_url("steam://store/%d" % value)
+        return True
+    host = urlparse(value).hostname if isinstance(value, str) and value.startswith("https://") else None
+    if not host or not any(host == h or host.endswith("." + h) for h in NEWS_HOSTS):
+        return False
+    return open_app("browser", value)[1] is None
 
 
 UI_THEMES = ("klasik", "yeni")
@@ -1812,8 +2077,9 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/library":
             snap = self.server.steam.snapshot()
+            heroic = [{k: v for k, v in g.items() if k not in ("runner", "app", "art")} for g in heroic_cached()]
             self.send_json({"ok": True, "steamFound": snap["steamFound"], "user": snap["user"],
-                            "games": snap["games"]})
+                            "games": snap["games"] + heroic})
             return
 
         if path == "/api/running":
@@ -1827,6 +2093,10 @@ class Handler(BaseHTTPRequestHandler):
                             "webapps": len(open_webapps()),
                             "starting": time.monotonic() - LAST_START[0] < 90,
                             "steamUser": bool(self.server.steam.snapshot().get("user"))})
+            return
+
+        if path == "/api/news":
+            self.send_json(dict(self.server.news.get(), ok=True))
             return
 
         if path == "/api/quick":
@@ -1857,6 +2127,18 @@ class Handler(BaseHTTPRequestHandler):
         m = re.match(r"^/api/art/(\d{1,10})/(portrait|hero|logo|header)$", path)
         if m:
             appid, kind = int(m.group(1)), m.group(2)
+            heroic = heroic_game(appid)
+            if heroic:
+                url = heroic["art"].get(kind)
+                if isinstance(url, str) and url.startswith("https://"):
+                    self.send_response(302)
+                    self.send_header("Location", url)
+                    self.send_header("Content-Length", "0")
+                    self.send_header("Cache-Control", "max-age=600")
+                    self.end_headers()
+                else:
+                    self.send_json({"ok": False, "error": "no picture"}, 404)
+                return
             local = self.server.steam.art_file(appid, kind)
             if local:
                 self.send_file(local, cache_seconds=3600)
@@ -1930,6 +2212,13 @@ class Handler(BaseHTTPRequestHandler):
         m = re.match(r"^/api/launch/(\d{1,10})$", path)
         if m:
             appid = int(m.group(1))
+            heroic = heroic_game(appid)
+            if heroic:
+                LAST_START[0] = time.monotonic()
+                launch_heroic(heroic)
+                log.info("launch heroic %s", heroic["runner"])
+                self.send_json({"ok": True})
+                return
             try:
                 # The game's controller layout is ready before the game opens
                 self.server.controller.apply(appid, self.server.traits_for(appid))
@@ -1943,7 +2232,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"ok": False, "error": str(e)}, 500)
             return
 
-        if path in ("/api/sound", "/api/webapp/close", "/api/switch", "/api/screenshot") or path.startswith("/api/power/"):
+        if path in ("/api/sound", "/api/webapp/close", "/api/switch", "/api/screenshot", "/api/news/open") or path.startswith("/api/power/"):
             try:
                 data = json.loads(body.decode("utf-8") or "{}")
             except ValueError:
@@ -1956,6 +2245,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"ok": close_webapp(str(data.get("id", "")))})
             elif path == "/api/switch":
                 self.send_json({"ok": switch_to(str(data.get("id", "")))})
+            elif path == "/api/news/open":
+                self.send_json({"ok": open_news(data.get("kind"), data.get("value"))})
             elif path == "/api/screenshot":
                 shot = take_screenshot()
                 self.send_json({"ok": bool(shot), "path": shot})
@@ -2062,6 +2353,7 @@ class Server(ThreadingHTTPServer):
     def __init__(self, addr, root, idle_exit):
         self.root = os.path.realpath(root)
         self.steam = Steam()
+        self.news = News(self.steam)
         self.controller = Controller()
         self.watcher = GameWatcher(self)
         self.idle_exit = idle_exit
