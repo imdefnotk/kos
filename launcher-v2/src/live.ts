@@ -23,7 +23,7 @@ export type LiveQuick = {
     muted: boolean;
     outputs: { id: number; name: string; active: boolean }[];
   } | null;
-  net: { online: boolean; wifi: string } | null;
+  net: { online: boolean; wifi: string; detail?: string } | null;
   batteries: { name: string; percent: number | null }[];
   pads: number;
   mic: { muted: boolean } | null;
@@ -96,7 +96,7 @@ type HelperQuick = {
     outputs: { id: number; name: string; default: boolean }[];
     mic?: { muted: boolean } | null;
   } | null;
-  net: { type: string | null; name: string; online: string | null } | null;
+  net: { type: string | null; name: string; online: string | null; signal?: number | null; ip?: string } | null;
   batteries: { name: string; percent: number | null }[];
   pads: unknown[];
   downloads?: { name: string; percent: number }[];
@@ -108,6 +108,15 @@ type HelperQuick = {
 // apps either.
 export function isOnline(connectivity: string | null) {
   return connectivity !== "none" && connectivity !== "limited";
+}
+
+// Round 24: "Kablolu, IP 192.168.1.20" or "Sinyal %72, IP 192.168.1.20"
+function netDetail(net: NonNullable<HelperQuick["net"]>) {
+  const parts = [
+    net.type === "ethernet" ? "Kablolu" : net.signal != null ? `Sinyal %${net.signal}` : "",
+    net.ip ? `IP ${net.ip}` : "",
+  ];
+  return parts.filter(Boolean).join(", ");
 }
 
 export async function loadQuick(): Promise<LiveQuick | null> {
@@ -123,7 +132,7 @@ export async function loadQuick(): Promise<LiveQuick | null> {
           outputs: (q.sound.outputs || []).map((o) => ({ id: o.id, name: o.name, active: !!o.default })),
         }
       : null,
-    net: q.net ? { online: isOnline(q.net.online), wifi: q.net.name || "" } : null,
+    net: q.net ? { online: isOnline(q.net.online), wifi: q.net.name || "", detail: netDetail(q.net) } : null,
     batteries: q.batteries || [],
     pads: (q.pads || []).length,
     mic: q.sound?.mic ? { muted: !!q.sound.mic.muted } : null,

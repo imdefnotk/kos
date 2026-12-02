@@ -1,7 +1,7 @@
 // Round 13c: Wi-Fi list with a controller keyboard for passwords, and
 // Bluetooth pairing. Both open as dialogs from Ayarlar > İnternet ve Bluetooth.
 import { useEffect, useRef, useState } from "react";
-import { FocusButton, Icon } from "./ui";
+import { FocusButton, Icon, type IconName } from "./ui";
 import * as actions from "./actions";
 import { Osk } from "./osk";
 import { playSound } from "./sound";
@@ -22,9 +22,35 @@ function focusListOnce(done: { current: boolean }, id: string) {
   if (!document.activeElement?.closest(".connect-list")) focusSoon(id);
 }
 
+// Round 24: one saved network or paired device, with what can be done to it.
+// B goes back to the list (dialogBack).
+type Choice = { label: string; icon: IconName; run: () => void };
+function Choices({ title, note, choices, busy }: { title: string; note: string; choices: Choice[]; busy: boolean }) {
+  return (
+    <>
+      <p className="dialog-description">
+        <strong>{title}</strong>
+        <br />
+        {note}
+      </p>
+      <div className="option-list connect-list">
+        {choices.map((choice, index) => (
+          <FocusButton id={`connect-act-${index}`} key={choice.label} disabled={busy} data-once onClick={choice.run}>
+            <span>
+              <Icon name={choice.icon} />
+              {choice.label}
+            </span>
+          </FocusButton>
+        ))}
+      </div>
+    </>
+  );
+}
+
 export function WifiPanel({ notify, onDone }: { notify: Notify; onDone: () => void }) {
   const [nets, setNets] = useState<actions.WifiNetwork[] | null | "down">(null);
   const [typing, setTyping] = useState<actions.WifiNetwork | null>(null);
+  const [picked, setPicked] = useState<actions.WifiNetwork | null>(null);
   const [busy, setBusy] = useState(false);
   const focused = useRef(false);
   const load = async () => {
@@ -38,10 +64,12 @@ export function WifiPanel({ notify, onDone }: { notify: Notify; onDone: () => vo
     load();
   }, []);
   useEffect(() => {
-    dialogBack.current = typing
+    const open = typing ?? picked;
+    dialogBack.current = open
       ? () => {
-          const index = Array.isArray(nets) ? nets.indexOf(typing) : 0;
+          const index = Array.isArray(nets) ? nets.findIndex((n) => n.ssid === open.ssid) : 0;
           setTyping(null);
+          setPicked(null);
           focusSoon(`wifi-${Math.max(0, index)}`);
           return true;
         }
@@ -49,7 +77,7 @@ export function WifiPanel({ notify, onDone }: { notify: Notify; onDone: () => vo
     return () => {
       dialogBack.current = null;
     };
-  }, [typing, nets]);
+  }, [typing, picked, nets]);
 
   const connect = async (net: actions.WifiNetwork, password = "") => {
     if (busy) return;
@@ -66,7 +94,35 @@ export function WifiPanel({ notify, onDone }: { notify: Notify; onDone: () => vo
       setTyping(net); // a saved password stopped working: ask for it
     } else notify(T.wifiFailed, "error");
   };
+  const leave = async (net: actions.WifiNetwork, forget: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    const result = await (forget ? actions.wifiForget(net.ssid) : actions.wifiDisconnect(net.ssid));
+    setBusy(false);
+    if (!result.ok) {
+      notify(T.netFailed, "error");
+      focusSoon("connect-act-0");
+      return;
+    }
+    notify(forget ? T.wifiForgot(net.ssid) : T.wifiLeft(net.ssid), "ok");
+    setPicked(null);
+    load();
+  };
 
+  if (picked && !typing)
+    return (
+      <Choices
+        title={picked.ssid}
+        note={`${picked.current ? "Bağlı" : "Kayıtlı"}, sinyal %${picked.signal}. ${T.wifiForgetNote}`}
+        busy={busy}
+        choices={[
+          picked.current
+            ? { label: T.netDisconnect, icon: "wifiOff", run: () => leave(picked, false) }
+            : { label: T.netConnect, icon: "wifi", run: () => (setPicked(null), connect(picked)) },
+          { label: T.netForget, icon: "close", run: () => leave(picked, true) },
+        ]}
+      />
+    );
   if (typing)
     return (
       <Keyboard
@@ -91,9 +147,9 @@ export function WifiPanel({ notify, onDone }: { notify: Notify; onDone: () => vo
               disabled={busy}
               data-once
               onClick={() =>
-                net.current
-                  ? notify(T.wifiAlready)
-                  : net.secure && !net.known
+                net.current || net.known
+                  ? (setPicked(net), focusSoon("connect-act-0"))
+                  : net.secure
                     ? setTyping(net)
                     : connect(net)
               }
@@ -145,6 +201,7 @@ export function BluetoothPanel({ notify }: { notify: Notify }) {
     null,
   );
   const [busy, setBusy] = useState("");
+  const [pickedMac, setPickedMac] = useState("");
   const focused = useRef(false);
   useEffect(() => {
     let stop = false;
@@ -172,6 +229,45 @@ export function BluetoothPanel({ notify }: { notify: Notify }) {
     notify(result.ok ? T.btPaired(device.name) : T.btFailed(device.name), result.ok ? "ok" : "error");
   };
   const devices = state && state !== "down" ? state.devices : [];
+  const picked = devices.find((d) => d.mac === pickedMac) ?? null;
+  const backToList = () => {
+    const index = devices.findIndex((d) => d.mac === pickedMac);
+    setPickedMac("");
+    focusSoon(index >= 0 ? `bt-${index}` : "bt-scan");
+  };
+  useEffect(() => {
+    dialogBack.current = pickedMac ? () => (backToList(), true) : null;
+    return () => {
+      dialogBack.current = null;
+    };
+  });
+  const leave = async (device: actions.BtDevice, forget: boolean) => {
+    if (busy) return;
+    setBusy(device.mac);
+    const result = await (forget ? actions.btForget(device.mac) : actions.btDisconnect(device.mac));
+    setBusy("");
+    if (!result.ok) {
+      notify(T.netFailed, "error");
+      focusSoon("connect-act-0");
+      return;
+    }
+    notify(forget ? T.btForgot(device.name) : T.btLeft(device.name), "ok");
+    backToList();
+  };
+  if (picked)
+    return (
+      <Choices
+        title={picked.name}
+        note={`${picked.connected ? "Bağlı" : "Eşli, bağlı değil"}${picked.battery != null ? `, ${T.btBattery(picked.battery)}` : ""}. ${T.btAgainNote}`}
+        busy={!!busy}
+        choices={[
+          picked.connected
+            ? { label: T.netDisconnect, icon: "power", run: () => leave(picked, false) }
+            : { label: T.netConnect, icon: "bluetooth", run: () => pair(picked).then(backToList) },
+          { label: T.netForget, icon: "close", run: () => leave(picked, true) },
+        ]}
+      />
+    );
   return (
     <>
       <p className="dialog-description">
@@ -184,7 +280,7 @@ export function BluetoothPanel({ notify }: { notify: Notify }) {
             key={device.mac}
             disabled={!!busy}
             data-once
-            onClick={() => (device.connected ? notify(T.btPaired(device.name)) : pair(device))}
+            onClick={() => (device.paired || device.connected ? (setPickedMac(device.mac), focusSoon("connect-act-0")) : pair(device))}
           >
             <span>
               <Icon name={device.name.toLowerCase().includes("controller") ? "controller" : "bluetooth"} />
@@ -193,7 +289,9 @@ export function BluetoothPanel({ notify }: { notify: Notify }) {
                 {busy === device.mac
                   ? "Eşleştiriliyor"
                   : device.connected
-                    ? "Bağlı"
+                    ? device.battery != null
+                      ? `Bağlı, ${T.btBattery(device.battery)}`
+                      : "Bağlı"
                     : device.paired
                       ? "Eşli"
                       : "Yeni"}

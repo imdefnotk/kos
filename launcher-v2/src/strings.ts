@@ -88,4 +88,18 @@ export const T = {
   btPairing: (name: string) => `${name} eşleştiriliyor...`,
   btPaired: (name: string) => `${name} bağlandı.`,
   btFailed: (name: string) => `${name} eşleştirilemedi. Eşleştirme modunda olduğundan emin ol.`,
+  // Round 24: one network or device, its own actions
+  netConnect: "Bağlan",
+  netDisconnect: "Bağlantıyı kes",
+  netForget: "Unut",
+  netFailed: "Olmadı. Biraz sonra tekrar dene.",
+  wifiLeft: (ssid: string) => `${ssid} ağından çıkıldı.`,
+  wifiForgot: (ssid: string) => `${ssid} unutuldu. Tekrar bağlanırken şifre sorulur.`,
+  wifiForgetNote: "Unutursan şifresi de silinir.",
+  btLeft: (name: string) => `${name} bağlantısı kesildi.`,
+  btForgot: (name: string) => `${name} unutuldu. Tekrar kullanmak için yeniden eşleştir.`,
+  btAgainNote: "Kesilen kumanda, Xbox (ya da PS) düğmesine basınca kendiliğinden geri bağlanır. Unutulan kumandanın yeniden eşleşmesi gerekir.",
+  btBattery: (percent: number) => `pil %${percent}`,
+  keyboardTitle: "Klavye düzeni",
+  keyboardSet: (name: string) => `Klavye: ${name}`,
 };

@@ -20,11 +20,20 @@ type Char = { code: string; base: string; shift: string; alt?: string; w?: numbe
 type Action = "backspace" | "tab" | "caps" | "enter" | "shift" | "altgr" | "space" | "left" | "right" | "paste" | "move";
 type Key = Char | { action: Action; label: string; pad?: string; w?: number };
 
-// The layout follows the system language: Türkçe Q by default, US QWERTY with
-// English labels when the system is in English. In "keys" mode this must match
-// the console's keyboard layout, which K.OS sets from the same language.
+// Labels follow the system language. The layout is the one chosen in Quick
+// Menu > Klavye (round 24, saved as kos.keyboardLayout), else Türkçe Q (US
+// QWERTY on an English system). In "keys" mode it must match the console's
+// keyboard layout, which the same Quick Menu switch sets.
 const EN = !/^tr/i.test((typeof navigator !== "undefined" && navigator.language) || "tr");
-const LOCALE = EN ? "en" : "tr";
+function layoutNow(): "tr" | "us" {
+  try {
+    const saved = localStorage.getItem("kos.keyboardLayout");
+    if (saved === "tr" || saved === "us") return saved;
+  } catch {
+    // no storage: the language decides
+  }
+  return EN ? "us" : "tr";
+}
 const L = EN
   ? { backspace: "Backspace", caps: "Caps", space: "Space", paste: "Paste", move: "Move", keyboard: "Keyboard",
       close: "Close", show: "Show", hide: "Hide", aria: "On-screen keyboard" }
@@ -32,15 +41,17 @@ const L = EN
       close: "Kapat", show: "Göster", hide: "Gizle", aria: "Ekran klavyesi" };
 
 const c = (code: string, base: string, shift: string, alt?: string): Char => ({ code: `KEY_${code}`, base, shift, alt });
-const letter = (code: string, base: string, alt?: string): Char => c(code, base, base.toLocaleUpperCase(LOCALE), alt);
-const letters = (codes: string) => codes.split(" ").map((k) => letter(k, k.toLowerCase()));
+const letter = (code: string, base: string, alt?: string, locale = "tr"): Char =>
+  c(code, base, base.toLocaleUpperCase(locale), alt);
+const letters = (codes: string, locale = "tr") =>
+  codes.split(" ").map((k) => letter(k, k.toLocaleLowerCase(locale), undefined, locale));
 const BACKSPACE: Key = { action: "backspace", label: L.backspace, pad: "X", w: 2 };
 const TAB: Key = { action: "tab", label: "Tab", w: 1.5 };
 const CAPS: Key = { action: "caps", label: L.caps, pad: "LS", w: 1.8 };
 const ENTER: Key = { action: "enter", label: "Enter", pad: "MENU", w: 2.2 };
 const SHIFT: Key = { action: "shift", label: "Shift", pad: "LT", w: 2 };
-const BOTTOM: Key[] = [
-  { action: "space", label: L.space, pad: "Y", w: EN ? 8.6 : 7 },
+const bottom = (space: number): Key[] => [
+  { action: "space", label: L.space, pad: "Y", w: space },
   { action: "left", label: "◀", pad: "LB" },
   { action: "right", label: "▶", pad: "RB" },
   { action: "paste", label: L.paste, w: 1.6 },
@@ -64,7 +75,7 @@ const TR_ROWS: Key[][] = [
     SHIFT, c("102ND", "<", ">", "|"), ...letters("Z X C V B N M"), letter("COMMA", "ö"), letter("DOT", "ç"),
     c("SLASH", ".", ":"), SHIFT,
   ],
-  [{ action: "altgr", label: "Alt Gr", w: 1.6 }, ...BOTTOM],
+  [{ action: "altgr", label: "Alt Gr", w: 1.6 }, ...bottom(7)],
 ];
 
 // US QWERTY (no Alt Gr layer: every character has its own key)
@@ -74,16 +85,16 @@ const US_ROWS: Key[][] = [
     c("6", "6", "^"), c("7", "7", "&"), c("8", "8", "*"), c("9", "9", "("), c("0", "0", ")"), c("MINUS", "-", "_"),
     c("EQUAL", "=", "+"), BACKSPACE,
   ],
-  [TAB, ...letters("Q W E R T Y U I O P"), c("LEFTBRACE", "[", "{"), c("RIGHTBRACE", "]", "}"), c("BACKSLASH", "\\", "|")],
-  [CAPS, ...letters("A S D F G H J K L"), c("SEMICOLON", ";", ":"), c("APOSTROPHE", "'", '"'), ENTER],
-  [SHIFT, ...letters("Z X C V B N M"), c("COMMA", ",", "<"), c("DOT", ".", ">"), c("SLASH", "/", "?"), SHIFT],
-  BOTTOM,
+  [TAB, ...letters("Q W E R T Y U I O P", "en"), c("LEFTBRACE", "[", "{"), c("RIGHTBRACE", "]", "}"), c("BACKSLASH", "\\", "|")],
+  [CAPS, ...letters("A S D F G H J K L", "en"), c("SEMICOLON", ";", ":"), c("APOSTROPHE", "'", '"'), ENTER],
+  [SHIFT, ...letters("Z X C V B N M", "en"), c("COMMA", ",", "<"), c("DOT", ".", ">"), c("SLASH", "/", "?"), SHIFT],
+  bottom(8.6),
 ];
 
-const ROWS = EN ? US_ROWS : TR_ROWS;
 const PAD_LABEL: Record<string, string> = { X: "X", Y: "Y", LB: "LB", RB: "RB", LT: "LT", LS: "L3", MENU: "≡" };
 const isChar = (key: Key): key is Char => "code" in key;
-const isLetter = (key: Char) => key.base !== key.shift && key.base.toLocaleUpperCase(LOCALE) === key.shift;
+const isLetter = (key: Char) =>
+  key.base !== key.shift && [key.base.toLocaleUpperCase("tr"), key.base.toLocaleUpperCase("en")].includes(key.shift);
 
 // While a keyboard is on screen in K.OS Home, Home's own navigation stands
 // aside (App.tsx checks this): every press except B belongs to the keyboard.
@@ -110,6 +121,7 @@ export function Osk(props: Props) {
     return { v, at: v.length };
   });
   const { v: value, at: caret } = edit;
+  const [ROWS] = useState(() => (layoutNow() === "us" ? US_ROWS : TR_ROWS)); // per opening
   const [shift, setShift] = useState(false); // one key only
   const [caps, setCaps] = useState(false);
   const [altgr, setAltgr] = useState(false); // one key only

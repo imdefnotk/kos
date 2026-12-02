@@ -171,11 +171,36 @@ export async function wifiList() {
   return (await getJson<{ networks: WifiNetwork[] }>("/api/wifi"))?.networks ?? null;
 }
 // error "password": a password is needed (or the one given was wrong)
+export function wifiDisconnect(ssid: string) {
+  return post("/api/wifi/disconnect", { ssid }, 20000);
+}
+
+export function wifiForget(ssid: string) {
+  return post("/api/wifi/forget", { ssid }, 20000);
+}
+
+export function btDisconnect(mac: string) {
+  return post("/api/bluetooth/disconnect", { mac }, 20000);
+}
+
+export function btForget(mac: string) {
+  return post("/api/bluetooth/forget", { mac }, 20000);
+}
+
+// Round 24: keyboard layout of the whole console, "tr" (Türkçe Q) or "us"
+export async function keyboardLayout() {
+  return (await getJson<{ layout: string }>("/api/keyboard"))?.layout ?? null;
+}
+
+export function setKeyboardLayout(layout: "tr" | "us") {
+  return post("/api/keyboard", { layout });
+}
+
 export function wifiConnect(ssid: string, password = "") {
   return post("/api/wifi/connect", { ssid, password }, 80000); // helper: up to 20 + 45 + 10 s
 }
 
-export type BtDevice = { mac: string; name: string; paired: boolean; connected: boolean };
+export type BtDevice = { mac: string; name: string; paired: boolean; connected: boolean; battery: number | null };
 export function btList() {
   return getJson<{ scanning: boolean; devices: BtDevice[] }>("/api/bluetooth");
 }

@@ -29,6 +29,7 @@ type Props = {
   live: boolean;
   online: boolean;
   netName: string;
+  netDetail?: string;
   battery: number | null;
   profileName: string;
   avatar: number;
@@ -56,6 +57,7 @@ export function SettingsView({
   live,
   online,
   netName,
+  netDetail,
   battery,
   profileName,
   avatar,
@@ -130,6 +132,7 @@ export function SettingsView({
                   {online ? "İnternete bağlı" : "İnternet bağlantısı yok"}
                 </span>
               </div>
+              {online && netDetail && <p className="settings-note">{netDetail}</p>}
               {!online && (
                 <p className="settings-note">Çevrimdışı oyunlarını internetsiz de oynayabilirsin.</p>
               )}
@@ -139,7 +142,7 @@ export function SettingsView({
                 left="category-network"
                 onClick={() => onConnect("wifi")}
               >
-                <span>Wi-Fi ağlarını görüntüle</span>
+                <span>Wi-Fi ağları: bağlan, kes, unut</span>
                 <Icon name="chevron" />
               </FocusButton>
               <div className="settings-info-row bluetooth-row">
@@ -155,7 +158,7 @@ export function SettingsView({
                 left="category-network"
                 onClick={() => onConnect("bluetooth")}
               >
-                <span>Yeni aygıt eşleştir</span>
+                <span>Kumandalar ve aygıtlar: eşleştir, kes, unut</span>
                 <Icon name="chevron" />
               </FocusButton>
             </>

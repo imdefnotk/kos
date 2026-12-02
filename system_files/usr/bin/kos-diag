@@ -105,9 +105,9 @@ echo "Saved: ${OUT}"
 # top (for example D:\KOS-diag, made once in Windows). Drives are first looked
 # at read-only, and only the drive with that folder is opened for writing, just
 # long enough to copy this one file. Nothing else on Windows is touched.
-# Opening an internal drive needs the password: when kos-diag runs in Konsole
-# it asks once (the system then remembers it for a few minutes). The drive
-# where the folder was found is remembered, so later runs open only that one.
+# Opening an internal drive needs no password on K.OS (round 24, polkit rule
+# 49-kos-console.rules). The drive where the folder was found is remembered,
+# so later runs open only that one.
 WIN_DIR="KOS-diag"
 REMEMBER="${HOME}/.config/kos/diag-windows-drive"
 copied=""
@@ -153,7 +153,7 @@ try_drive() {
 }
 
 if command -v udisksctl >/dev/null 2>&1; then
-    [ -t 0 ] && echo "Copying for Windows. If asked, type your password (the one you log in with)."
+    [ -t 0 ] && echo "Copying for Windows..."
     # The drive from last time first
     if [ -s "${REMEMBER}" ]; then
         dev="$(blkid -U "$(cat "${REMEMBER}")" 2>/dev/null)"

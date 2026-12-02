@@ -36,7 +36,8 @@ export type IconName =
   | "mic"
   | "micOff"
   | "switch"
-  | "user";
+  | "user"
+  | "keyboard";
 export function Icon({ name, className = "" }: { name: IconName; className?: string }) {
   const paths: Record<IconName, ReactNode> = {
     home: (
@@ -170,6 +171,12 @@ export function Icon({ name, className = "" }: { name: IconName; className?: str
       </>
     ),
     close: <path d="m6 6 12 12M6 18 18 6" />,
+    keyboard: (
+      <>
+        <rect x="2.5" y="6" width="19" height="12" rx="2.5" />
+        <path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M7.5 14h9" />
+      </>
+    ),
     back: <path d="m10 5-7 7 7 7M3 12h18" />,
     mic: (
       <>

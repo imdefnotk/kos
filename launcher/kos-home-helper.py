@@ -1078,13 +1078,16 @@ def sound_change(body):
 def net_state():
     if IS_WINDOWS or not shutil.which("nmcli"):
         return None
-    st = {"type": None, "name": "", "signal": None, "online": None}
-    _, out = _run(["nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "device"])
-    for line in (out or "").splitlines():
-        parts = line.split(":", 2)
-        if len(parts) == 3 and parts[1] == "connected" and parts[0] in ("ethernet", "wifi"):
+    st = {"type": None, "name": "", "signal": None, "online": None, "ip": ""}
+    dev = ""
+    _, out = _run(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device"])
+    for f in map(nm_fields, (out or "").splitlines()):
+        if len(f) == 4 and f[2] == "connected" and f[1] in ("ethernet", "wifi"):
             if st["type"] != "ethernet":  # cable wins
-                st["type"], st["name"] = parts[0], parts[2].replace("\\:", ":")
+                dev, st["type"], st["name"] = f[0], f[1], f[3]
+    if dev:
+        _, out = _run(["nmcli", "-g", "IP4.ADDRESS", "device", "show", dev])
+        st["ip"] = (out or "").split("|")[0].strip().split("/")[0]
     if st["type"] == "wifi":
         _, out = _run(["nmcli", "-t", "-f", "IN-USE,SIGNAL", "device", "wifi", "list", "--rescan", "no"])
         for line in (out or "").splitlines():
@@ -1169,6 +1172,25 @@ def wifi_connect(ssid, password):
     return code == 0, None if code == 0 else "password"
 
 
+def _ssid_ok(ssid):
+    return isinstance(ssid, str) and ssid and len(ssid.encode("utf-8")) <= 32
+
+
+def wifi_disconnect(ssid):
+    """Leaves the network (it stays saved, K.OS does not join it again by itself
+    until it is chosen or the console restarts)."""
+    if IS_WINDOWS or not shutil.which("nmcli") or not _ssid_ok(ssid):
+        return False
+    return _run(["nmcli", "connection", "down", "id", ssid], timeout=15)[0] == 0
+
+
+def wifi_forget(ssid):
+    """Deletes the saved network and its password."""
+    if IS_WINDOWS or not shutil.which("nmcli") or not _ssid_ok(ssid):
+        return False
+    return _run(["nmcli", "connection", "delete", "id", ssid], timeout=15)[0] == 0
+
+
 BT_MAC = re.compile(r"^[0-9A-F]{2}(:[0-9A-F]{2}){5}\Z")
 BT_SCAN = {"until": 0.0}
 BT_SCAN_S = 60
@@ -1194,7 +1216,12 @@ def bluetooth_state():
         nameless = not name or name == mac.replace(":", "-")
         if nameless and mac not in paired:
             continue  # nothing a player could recognize
-        devices.append({"mac": mac, "name": mac if nameless else name,
+        battery = None
+        if mac in connected:
+            _, info = _run(["bluetoothctl", "info", mac], timeout=5)
+            m = re.search(r"Battery Percentage: \S+ \((\d+)\)", info or "")
+            battery = int(m.group(1)) if m else None
+        devices.append({"mac": mac, "name": mac if nameless else name, "battery": battery,
                         "paired": mac in paired, "connected": mac in connected})
     devices.sort(key=lambda d: (not d["connected"], not d["paired"], d["name"].lower()))
     return {"scanning": time.monotonic() < BT_SCAN["until"], "devices": devices}
@@ -1233,6 +1260,49 @@ def bluetooth_pair(mac):
     ok = "Paired: yes" in (info or "")
     log.info("bluetooth: pair %s", "ok" if ok else "failed")
     return ok
+
+
+def bluetooth_disconnect(mac):
+    """Disconnects (stays paired: pressing the controller's Xbox button connects it again)."""
+    if IS_WINDOWS or not shutil.which("bluetoothctl") or not isinstance(mac, str) or not BT_MAC.match(mac):
+        return False
+    _run(["bluetoothctl", "disconnect", mac], timeout=10)
+    _, info = _run(["bluetoothctl", "info", mac], timeout=5)
+    return "Connected: no" in (info or "")
+
+
+def bluetooth_forget(mac):
+    """Removes the pairing. The device must be paired again to use it."""
+    if IS_WINDOWS or not shutil.which("bluetoothctl") or not isinstance(mac, str) or not BT_MAC.match(mac):
+        return False
+    return _run(["bluetoothctl", "remove", mac], timeout=10)[0] == 0
+
+
+# Round 24: keyboard layout for the whole console (Quick Menu > Klavye).
+# KDE's kxkbrc holds it; kos-start-session reads it at the next start and KWin
+# takes it at once on the reloadConfig signal.
+KB_LAYOUTS = ("tr", "us")
+
+
+def keyboard_layout():
+    if IS_WINDOWS or not shutil.which("kreadconfig6"):
+        return "tr"
+    _, out = _run(["kreadconfig6", "--file", "kxkbrc", "--group", "Layout", "--key", "LayoutList"])
+    first = (out or "").strip().split(",")[0]
+    return first if first in KB_LAYOUTS else os.environ.get("XKB_DEFAULT_LAYOUT", "tr")
+
+
+def set_keyboard_layout(layout):
+    if IS_WINDOWS or layout not in KB_LAYOUTS or not shutil.which("kwriteconfig6"):
+        return False
+    base = ["kwriteconfig6", "--file", "kxkbrc", "--group", "Layout", "--key"]
+    for key, value in (("Use", "true"), ("LayoutList", layout), ("VariantList", "")):
+        if _run(base + [key, value])[0] != 0:
+            return False
+    if shutil.which("dbus-send"):
+        _run(["dbus-send", "--session", "--type=signal", "/Layouts", "org.kde.keyboard.reloadConfig"])
+    log.info("keyboard layout: %s", layout)
+    return True
 
 
 def controller_batteries():
@@ -1805,6 +1875,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": nets is not None, "networks": nets or []})
             return
 
+        if path == "/api/keyboard":
+            self.send_json({"ok": True, "layout": keyboard_layout()})
+            return
+
         if path == "/api/bluetooth":
             st = bluetooth_state()
             self.send_json(dict(st or {"scanning": False, "devices": []}, ok=st is not None))
@@ -1904,7 +1978,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"ok": ok, "theme": ui_theme()})
             return
 
-        if path in ("/api/wifi/connect", "/api/bluetooth/scan", "/api/bluetooth/pair"):
+        if path in ("/api/wifi/connect", "/api/bluetooth/scan", "/api/bluetooth/pair", "/api/wifi/disconnect",
+                    "/api/wifi/forget", "/api/bluetooth/disconnect", "/api/bluetooth/forget", "/api/keyboard"):
             try:
                 data = json.loads(body.decode("utf-8") or "{}")
             except ValueError:
@@ -1915,6 +1990,16 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"ok": ok, "error": err})
             elif path == "/api/bluetooth/scan":
                 self.send_json({"ok": bluetooth_scan()})
+            elif path == "/api/wifi/disconnect":
+                self.send_json({"ok": wifi_disconnect(data.get("ssid"))})
+            elif path == "/api/wifi/forget":
+                self.send_json({"ok": wifi_forget(data.get("ssid"))})
+            elif path == "/api/bluetooth/disconnect":
+                self.send_json({"ok": bluetooth_disconnect(data.get("mac"))})
+            elif path == "/api/bluetooth/forget":
+                self.send_json({"ok": bluetooth_forget(data.get("mac"))})
+            elif path == "/api/keyboard":
+                self.send_json({"ok": set_keyboard_layout(data.get("layout")), "layout": keyboard_layout()})
             else:
                 self.send_json({"ok": bluetooth_pair(data.get("mac"))})
             return

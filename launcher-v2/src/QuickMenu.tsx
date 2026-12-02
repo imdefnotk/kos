@@ -19,7 +19,7 @@ import { DEV } from "./dev";
 import { DevOverlay } from "./DevOverlay";
 import { Osk } from "./osk";
 
-type Control = "home" | "capture" | "sound" | "mic" | "controller" | "net" | "downloads" | "power";
+type Control = "home" | "capture" | "sound" | "mic" | "controller" | "keyboard" | "net" | "downloads" | "power";
 type Zone = "now" | "panel" | "bar";
 type Item = {
   id: string;
@@ -38,6 +38,7 @@ const CONTROLS: { id: Control; label: string; icon: IconName }[] = [
   { id: "sound", label: "Ses", icon: "volume" },
   { id: "mic", label: "Mikrofon", icon: "mic" },
   { id: "controller", label: "Kumanda", icon: "controller" },
+  { id: "keyboard", label: "Klavye", icon: "keyboard" },
   { id: "net", label: "İnternet", icon: "wifi" },
   { id: "downloads", label: "İndirmeler", icon: "download" },
   { id: "power", label: "Güç", icon: "power" },
@@ -80,6 +81,7 @@ export default function QuickMenu() {
   const [appsMode, setAppsMode] = useState(false);
   const [appIndex, setAppIndex] = useState(0);
   const [q, setQ] = useState<LiveQuick | null>(null);
+  const [kbLayout, setKbLayout] = useState<string | null>(null);
   const [control, setControl] = useState<Control>("sound");
   const [zone, setZone] = useState<Zone>("now");
   const [nowIndex, setNowIndex] = useState(0);
@@ -256,6 +258,27 @@ export default function QuickMenu() {
             ? q.batteries.map((b) => `${b.name}: ${b.percent === null ? "pil bilgisi yok" : `%${b.percent}`}`).join("\n")
             : "Pil bilgisi yok. Düzen ve tuş ayarları Ana Ekran > Ayarlar > Kumanda'da.",
         };
+      case "keyboard": {
+        const names = { tr: "Türkçe Q", us: "English (US)" } as const;
+        return {
+          title: T.keyboardTitle,
+          value: kbLayout ? kbLayout.toUpperCase().replace("US", "EN") : "",
+          items: (["tr", "us"] as const).map((layout) => ({
+            id: `kb-${layout}`,
+            label: names[layout],
+            on: kbLayout === layout,
+            run: async () => {
+              const result = await actions.setKeyboardLayout(layout);
+              if (result.ok) {
+                setKbLayout(layout);
+                localStorage.setItem("kos.keyboardLayout", layout);
+              }
+              say(result.ok ? T.keyboardSet(names[layout]) : T.netFailed, !result.ok);
+            },
+          })),
+          note: "Hem bağlı klavyeler hem de ekran klavyesi bu düzeni kullanır.",
+        };
+      }
       case "net":
         return {
           title: "İnternet",
@@ -327,6 +350,10 @@ export default function QuickMenu() {
       setTime(new Date());
       playSound("menu-open");
       refresh();
+      actions.keyboardLayout().then((layout) => {
+        setKbLayout(layout);
+        if (layout) localStorage.setItem("kos.keyboardLayout", layout);
+      });
     };
     window.kos?.onMenu?.((what) => {
       if (what === "show") show();
