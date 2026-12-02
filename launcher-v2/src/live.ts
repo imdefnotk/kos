@@ -102,6 +102,14 @@ type HelperQuick = {
   downloads?: { name: string; percent: number }[];
 };
 
+// nmcli connectivity: "none" (no network) and "limited" (network, no internet)
+// are offline. "portal" stays online: a hotel or dorm Wi-Fi sign-in page needs
+// İnternet to open. "unknown" (NetworkManager's check is off) never locks the
+// apps either.
+export function isOnline(connectivity: string | null) {
+  return connectivity !== "none" && connectivity !== "limited";
+}
+
 export async function loadQuick(): Promise<LiveQuick | null> {
   const q = await get<HelperQuick>("/api/quick");
   if (!q) return null;
@@ -115,8 +123,7 @@ export async function loadQuick(): Promise<LiveQuick | null> {
           outputs: (q.sound.outputs || []).map((o) => ({ id: o.id, name: o.name, active: !!o.default })),
         }
       : null,
-    // nmcli connectivity: "full" means the internet works
-    net: q.net ? { online: q.net.online === "full", wifi: q.net.name || "" } : null,
+    net: q.net ? { online: isOnline(q.net.online), wifi: q.net.name || "" } : null,
     batteries: q.batteries || [],
     pads: (q.pads || []).length,
     mic: q.sound?.mic ? { muted: !!q.sound.mic.muted } : null,

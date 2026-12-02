@@ -76,4 +76,20 @@ them) with an English copy.
 - That KWin leaves the focus on Chrome under the keyboard window.
 - That YouTube still shows the TV screen to the smart TV browser name.
 
+## Edge cases (round 18b)
+
+- Offline: only nmcli "none" and "limited" lock the web apps (`isOnline` in
+  live.ts, test `tests/live.test.mjs`). "portal" (hotel Wi-Fi sign-in) and
+  "unknown" (check turned off) keep them open, so İnternet can reach the
+  sign-in page.
+- Fast double press: an A within 300 ms of a screen or dialog change is
+  ignored (navigation.ts), so "Profil" pressed twice no longer opens the name
+  keyboard by itself.
+- Long names: a Steam name longer than 20 letters ends in "…" (`clipName`).
+- A script in a name shows as plain text: Yeni prints text through React,
+  Klasik through `esc()` or `textContent`.
+- Not done yet: a text size setting, and keeping the profile name, photo and
+  color profile somewhere sturdier than the page storage (a sudden power cut
+  right after a change can lose that change).
+
 Related: [Profile menu](2026-12-02-profile-menu.md), [README](../README.md)

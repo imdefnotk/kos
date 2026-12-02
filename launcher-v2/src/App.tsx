@@ -13,7 +13,7 @@ import { readProfile, saveProfile, type Profile } from "./profile";
 import { BluetoothPanel, WifiPanel, dialogBack } from "./connect";
 import { APP_SWATCH, NEUTRAL, paletteVars, swatchOf } from "./palette";
 import { DOCK, neighbour } from "./dock";
-import { AccountMenu, Avatar, ProfilePanel, readUser, saveUser } from "./account";
+import { AccountMenu, Avatar, ProfilePanel, clipName, readUser, saveUser } from "./account";
 import { oskActive } from "./osk";
 import { DockShape } from "./DockShape";
 import {
@@ -163,7 +163,8 @@ export default function App() {
   const battery = live ? (quick?.batteries[0]?.percent ?? null) : quickMenuData.batteries[0].percent;
   // Round 17: the name chosen in Profil wins over the Steam name
   const [user, setUser] = useState(readUser);
-  const steamName = live ? liveLib!.user || systemSample.profile : systemSample.profile;
+  // Steam names can be 32 letters: shown like a chosen name, at most NAME_MAX
+  const steamName = clipName(live ? liveLib!.user || systemSample.profile : systemSample.profile);
   const profileName = user.name || steamName;
   const outputs = live
     ? (quick?.sound?.outputs ?? [])

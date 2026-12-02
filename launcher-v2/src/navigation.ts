@@ -23,6 +23,11 @@ export function bump(element: Element | null, direction: "UP" | "DOWN" | "LEFT" 
   playSound("edge");
 }
 let lastOnce = { id: "", at: 0 };
+// When the screen or a dialog changes, an A that comes right after belongs to
+// the press before (a fast double press), not to the new screen. Without this,
+// "Profil" pressed twice also opened the name keyboard in the new dialog.
+const SCOPE_SETTLE_MS = 300;
+let scopeAt = 0;
 // A press you can see (round 13a): the button dips for a moment while it acts
 export function pressed(element: Element | null) {
   if (!(element instanceof HTMLElement)) return;
@@ -107,6 +112,9 @@ export function useNavigation(
   const latest = useRef({ scope, onAction, onLink });
   latest.current = { scope, onAction, onLink };
   useLayoutEffect(() => {
+    scopeAt = performance.now();
+  }, [scope]);
+  useLayoutEffect(() => {
     const id = rememberedFocus(scope) ?? initialId;
     if (!id || !focusId(scope, id)) elements(scope)[0]?.focus({ preventScroll: true });
   }, [scope, revision, initialId]);
@@ -124,6 +132,7 @@ export function useNavigation(
             active?.closest("[data-scope]")?.getAttribute("data-scope") === currentScope &&
             active.hasAttribute("data-focus")
           ) {
+            if (performance.now() - scopeAt < SCOPE_SETTLE_MS) return;
             // data-once (launch a game, open an app): a second A within 1.5 s
             // is ignored, so a double press never starts something twice
             if (active.hasAttribute("data-once")) {

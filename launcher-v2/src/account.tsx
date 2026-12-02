@@ -11,6 +11,11 @@ const KEY = "kos.yeni.user";
 // shortcut: the count of files in public/avatars (01.jpg ...), raise it when photos are added
 export const AVATAR_COUNT = 22;
 export const NAME_MAX = 20;
+// A longer name (Steam's) ends in "…"; letters, not UTF-16 halves, are counted
+export const clipName = (name: string) => {
+  const letters = Array.from(name);
+  return letters.length > NAME_MAX ? letters.slice(0, NAME_MAX - 1).join("") + "…" : name;
+};
 const avatarSrc = (n: number) => `${import.meta.env.BASE_URL}avatars/${String(n).padStart(2, "0")}.jpg`;
 
 export function readUser(): User {
