@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # K.OS: install the apps K.OS needs from Flathub: Google Chrome (the web
-# tiles) and Heroic Games Launcher (Epic, GOG and Amazon games, round 25).
+# tiles), Heroic Games Launcher (Epic, GOG and Amazon games, round 25) and
+# Spotify (round 28).
 # Runs as the system at every boot. What is already installed is skipped; then
 # it only re-applies the controller setting and exits. If a download fails (for
 # example Wi-Fi is not ready) it exits with an error and systemd retries later.
@@ -8,7 +9,7 @@ set -uo pipefail
 
 APP="com.google.Chrome"
 
-for app in "${APP}" com.heroicgameslauncher.hgl; do
+for app in "${APP}" com.heroicgameslauncher.hgl com.spotify.Client; do
     if ! flatpak info --system "${app}" >/dev/null 2>&1; then
         flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || exit 1
         flatpak install --system -y --noninteractive flathub "${app}" || exit 1

@@ -1391,7 +1391,8 @@
 .settings-content > h2 { font-size: 2.8rem; }
 .settings-action-row,
 .settings-info-row { font-size: 1.85rem; }
-.settings-info-row strong { font-size: 1.7rem; }
+.settings-info-row strong,
+.settings-action-row > strong { font-size: 1.7rem; } /* "Açık" was 11 px (round 28) */
 .settings-action-row small,
 .settings-info-row small { font-size: 1.45rem; }
 .settings-note { font-size: 1.6rem; line-height: 1.5; }

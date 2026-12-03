@@ -28,6 +28,7 @@ import {
 } from "./ui";
 import { SettingsView } from "./Settings";
 import { NewsView } from "./News";
+import { homeFocused, watchFront } from "./front";
 
 type Screen = "home" | "library" | "news" | "store" | "settings";
 type Dialog = "power" | "windows" | "options" | "sort" | "capture" | "wifi" | "bluetooth" | "account" | "profile" | null;
@@ -655,7 +656,7 @@ export default function App() {
       leftForGame.current = busyRef.current;
       // the game (or Steam's window for it) is in front now
       launchTimer = window.setTimeout(() => {
-        if (!document.hasFocus() && !menuSeen.current) setLaunching(null);
+        if (!homeFocused() && !menuSeen.current) setLaunching(null);
       }, 600);
     };
     const onFocus = () => {
@@ -670,11 +671,16 @@ export default function App() {
       window.clearTimeout(returnTimer);
       returnTimer = window.setTimeout(() => setReturning(false), 900);
     };
-    window.addEventListener("blur", onBlur);
-    window.addEventListener("focus", onFocus);
+    let wasFront = homeFocused();
+    const stop = watchFront(() => {
+      const front = homeFocused();
+      if (front === wasFront) return;
+      wasFront = front;
+      if (front) onFocus();
+      else onBlur();
+    });
     return () => {
-      window.removeEventListener("blur", onBlur);
-      window.removeEventListener("focus", onFocus);
+      stop();
       window.clearTimeout(launchTimer);
       window.clearTimeout(returnTimer);
     };
@@ -1410,17 +1416,13 @@ export default function App() {
               </span>
             )}
           </div>
-          <span className="footer-status">
-            {!online ? (
-              <>
-                <span className="tiny-dot" />
-                Çevrimdışı. Oyununa devam.
-              </>
-            ) : (
-              "K.OS hazır."
-            )}
-            <span className="version-label">{live ? "K.OS" : `K.OS ${systemSample.version}`}</span>
-          </span>
+          {/* Only when it matters: "K.OS hazır. K.OS" was tiny noise on a TV (round 28) */}
+          {!online && (
+            <span className="footer-status">
+              <span className="tiny-dot" />
+              Çevrimdışı. Oyununa devam.
+            </span>
+          )}
         </footer>
       </div>
 

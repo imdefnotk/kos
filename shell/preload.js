@@ -11,6 +11,8 @@
 //                         or with (null, false) when every button must count as up
 //   onOpen(callback)      the shell asks K.OS Home to open something: 'windows'
 //                         (power menu with "Windows'a Geç" chosen, from the Steam tile)
+//   onFront(callback)     gamescope only: called with true / false when K.OS Home
+//                         comes to the front or goes behind a game or app
 //   onPadLink(callback)   called with (linked, controllers): linked = kos-input
 //                         sends the controller, so the page must not read it itself
 'use strict';
@@ -33,6 +35,9 @@ contextBridge.exposeInMainWorld('kos', {
   },
   onOpen: (cb) => {
     ipcRenderer.on('kos-open', (e, what) => cb(String(what)));
+  },
+  onFront: (cb) => {
+    ipcRenderer.on('kos-front', (e, front) => cb(!!front));
   },
   onPadLink: (cb) => {
     ipcRenderer.on('kos-pad-link', (e, linked, pads) => cb(!!linked, Number(pads) || 0));

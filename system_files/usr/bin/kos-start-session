@@ -190,11 +190,18 @@ if [ -f "${GS_TEST}" ]; then
         if [ -n "${MAIN_DISPLAY}" ]; then
             GS_ARGS+=(--prefer-output "${MAIN_DISPLAY}")
         fi
+        # Same mode as normal K.OS (lines 2 and 3, kos-single-display). Without
+        # it gamescope took the screen's default mode, often 60 Hz (round 28)
+        GS_HZ="$(sed -n 2p "${STATE_DIR}/main-display" 2>/dev/null | tr -cd '0-9')"
+        GS_SIZE="$(sed -n 3p "${STATE_DIR}/main-display" 2>/dev/null | tr -cd '0-9x')"
+        if [ -n "${GS_HZ}" ] && [[ "${GS_SIZE}" =~ ^([0-9]+)x([0-9]+)$ ]]; then
+            GS_ARGS+=(-W "${BASH_REMATCH[1]}" -H "${BASH_REMATCH[2]}" -r "${GS_HZ}")
+        fi
         # HDR: off in the dev build (NVIDIA), allowed in the release build (AMD)
         if [ -e /proc/driver/nvidia ]; then
             export KOS_HDR_OFF=1
         fi
-        log "gamescope test: main display ${MAIN_DISPLAY:-(not known yet)}, HDR $([ "${KOS_HDR_OFF:-}" = 1 ] && echo off || echo allowed)"
+        log "gamescope test: main display ${MAIN_DISPLAY:-(not known yet)} ${GS_SIZE:-?}@${GS_HZ:-?}Hz, HDR $([ "${KOS_HDR_OFF:-}" = 1 ] && echo off || echo allowed)"
         started=$(date +%s)
         # --steam             : gamescope's console mode (overlays, focus control)
         # --xwayland-count 1  : one X11 screen for K.OS Home, the Quick Menu,

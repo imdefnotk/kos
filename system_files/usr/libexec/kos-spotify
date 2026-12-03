@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# K.OS: Spotify tile. The real Spotify app (Flatpak com.spotify.Client, installed
+# by kos-flatpak-setup), TV size, with the controller as a pointer (kos-remote),
+# like the web tiles. Round 28: the web player looked bad on a TV.
+set -uo pipefail
+APP="com.spotify.Client"
+flatpak info "${APP}" >/dev/null 2>&1 || exec /usr/bin/kos-webapp app https://open.spotify.com spotify
+
+# K.OS Home sees the app as open (Quick Menu, Xbox + Y keyboard); $$ survives exec
+MARK_DIR="${XDG_RUNTIME_DIR:-/tmp}/kos-webapps"
+mkdir -p "${MARK_DIR}" && echo "$$" > "${MARK_DIR}/spotify"
+[ -x /usr/libexec/kos-remote ] && /usr/libexec/kos-remote --parent $$ >"${XDG_RUNTIME_DIR:-/tmp}/kos-remote.log" 2>&1 &
+
+# Laid out as on a 720p screen, like the web tiles (2x at 1440p)
+H="$(kscreen-doctor -j 2>/dev/null | python3 -c '
+import json, sys
+outs = [o for o in json.load(sys.stdin).get("outputs", []) if o.get("enabled") and o.get("connected")]
+outs.sort(key=lambda o: o.get("priority") or 99)
+print(next(m for m in outs[0]["modes"] if str(m["id"]) == str(outs[0]["currentModeId"]))["size"]["height"])
+' 2>/dev/null)"
+# gamescope has no kscreen-doctor: the size the K.OS session saved
+[ -n "${H}" ] || H="$(sed -n 3p "${XDG_STATE_HOME:-${HOME}/.local/state}/kos/main-display" 2>/dev/null | cut -dx -f2)"
+ZOOM="$(python3 -c "import sys; print(max(1.0, round(int(sys.argv[1]) / 720, 2)))" "${H:-1080}" 2>/dev/null)"
+exec flatpak run "${APP}" "--force-device-scale-factor=${ZOOM:-1.5}"

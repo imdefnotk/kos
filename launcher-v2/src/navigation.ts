@@ -42,10 +42,28 @@ export function rememberFocus(scope: string, id: string) {
 export function rememberedFocus(scope: string) {
   return focusMemory.get(scope);
 }
+// Focus without moving the page; only a scrolling Ayarlar panel follows the
+// chosen row (round 28: the Ses rows spilled out of the panel)
+function focusOn(element: HTMLElement | undefined) {
+  if (!element) return;
+  element.focus({ preventScroll: true });
+  const box = element.closest<HTMLElement>(".settings-content");
+  if (!box || box.scrollHeight <= box.clientHeight) return;
+  const r = element.getBoundingClientRect();
+  const b = box.getBoundingClientRect();
+  const pad = 32;
+  const rows = box.querySelectorAll("[data-focus]");
+  // the last row also shows the note under it
+  if (rows[rows.length - 1] === element) box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
+  // and a top row shows the panel's title again
+  else if (r.top - b.top + box.scrollTop < box.clientHeight / 2) box.scrollTo({ top: 0, behavior: "smooth" });
+  else if (r.bottom > b.bottom - pad) box.scrollBy({ top: r.bottom - b.bottom + pad, behavior: "smooth" });
+  else if (r.top < b.top + pad) box.scrollBy({ top: r.top - b.top - pad, behavior: "smooth" });
+}
 export function focusId(scope: string, id: string) {
   const element = document.getElementById(id);
   if (element?.closest("[data-scope]")?.getAttribute("data-scope") !== scope) return false;
-  element.focus({ preventScroll: true });
+  focusOn(element);
   return document.activeElement === element;
 }
 function elements(scope: string) {
@@ -63,7 +81,7 @@ export function moveFocus(scope: string, direction: "UP" | "DOWN" | "LEFT" | "RI
   const current = document.activeElement as HTMLElement;
   const candidates = elements(scope);
   if (!candidates.includes(current)) {
-    candidates[0]?.focus({ preventScroll: true });
+    focusOn(candidates[0]);
     return;
   }
   const explicit = current.getAttribute(`data-${direction.toLowerCase()}`);
@@ -97,7 +115,7 @@ export function moveFocus(scope: string, direction: "UP" | "DOWN" | "LEFT" | "RI
     }
   }
   if (best) {
-    best.focus({ preventScroll: true });
+    focusOn(best);
     playSound("move");
   } else bump(current, direction);
 }
@@ -116,7 +134,7 @@ export function useNavigation(
   }, [scope]);
   useLayoutEffect(() => {
     const id = rememberedFocus(scope) ?? initialId;
-    if (!id || !focusId(scope, id)) elements(scope)[0]?.focus({ preventScroll: true });
+    if (!id || !focusId(scope, id)) focusOn(elements(scope)[0]);
   }, [scope, revision, initialId]);
   useEffect(
     () =>

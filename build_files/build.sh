@@ -102,6 +102,7 @@ if [ "${IS_DECK}" = "0" ]; then
     test -f /etc/xdg/autostart/kos-session.desktop
     test -x /usr/bin/kos-start-session
     test -x /usr/libexec/kos-shell
+    test -x /usr/libexec/kos-spotify
     command -v kwin_wayland
     # gamescope test session (kos-gamescope-test): gamescope must be in the image
     command -v gamescope

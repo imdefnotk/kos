@@ -27,6 +27,7 @@ type KosBridge = {
   menu?: (action: string, arg?: string) => void;
   onMenu?: (callback: (what: "show" | "hide" | "keyboard" | "apps") => void) => void;
   blur?: boolean; // the window manager blurs what is behind the Quick Menu (round 14)
+  onFront?: (callback: (front: boolean) => void) => void; // gamescope only (front.ts)
 };
 declare global {
   interface Window {

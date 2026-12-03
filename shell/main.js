@@ -520,8 +520,10 @@ function watchGamescopeFront() {
 }
 
 function homeInFront() {
-  if (GAMESCOPE && gsFront) {
-    return alive(win) && win.isVisible() && gsFront === 'home';
+  if (GAMESCOPE) {
+    // Not known yet (focus helper slow or gone): gamescope shows Home by
+    // default, and the controller must never be lost (round 28)
+    return alive(win) && win.isVisible() && gsFront !== 'app';
   }
   return alive(win) && win.isVisible() && win.isFocused();
 }
@@ -533,7 +535,14 @@ function kosInFront() {
 // Tells kos-input whether K.OS is in front. "On" goes out at once. "Off" waits
 // a moment, so the short gap while the Quick Menu closes over K.OS Home does
 // not hand the controller to Steam for a split second.
+let pageFront = null; // last 'kos-front' sent to K.OS Home (gamescope only)
+
 function updateUi() {
+  if (GAMESCOPE && alive(win) && homeInFront() !== pageFront) {
+    // The page cannot trust its own focus under gamescope (front.ts)
+    pageFront = homeInFront();
+    win.webContents.send('kos-front', pageFront);
+  }
   if (kosInFront()) {
     clearTimeout(uiOffTimer);
     uiOffTimer = null;
@@ -632,6 +641,8 @@ ipcMain.on('kos-pad-hello', (e) => {
   if ((alive(win) && e.sender === win.webContents) || (alive(menuWin) && e.sender === menuWin.webContents)) {
     e.sender.send('kos-pad-link', linkClients.size > 0, padCount);
   }
+  // A freshly loaded K.OS Home learns where it stands (gamescope only)
+  if (alive(win) && e.sender === win.webContents) { pageFront = null; updateUi(); }
 });
 
 function createMenuWindow() {

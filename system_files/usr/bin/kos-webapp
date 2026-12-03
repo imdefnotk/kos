@@ -36,11 +36,11 @@ mkdir -p "${PROFILE_DIR}"
 
 # Controller as a TV remote with a pointer (see /usr/libexec/kos-remote).
 # Not for Xbox Bulut Oyun (removed for now): cloud games need the real controller.
-# $ stays the same process after "exec" below, so the remote stops when the app closes.
+# $$ stays the same process after "exec" below, so the remote stops when the app closes.
 REMOTE_FLAGS=()
 [ "${MODE}" = "tv" ] && REMOTE_FLAGS=(--tv)
 if [ "${PROFILE}" != "gamepass" ] && [ -x /usr/libexec/kos-remote ]; then
-    /usr/libexec/kos-remote --parent $ "${REMOTE_FLAGS[@]}" >"${XDG_RUNTIME_DIR:-/tmp}/kos-remote.log" 2>&1 &
+    /usr/libexec/kos-remote --parent $$ "${REMOTE_FLAGS[@]}" >"${XDG_RUNTIME_DIR:-/tmp}/kos-remote.log" 2>&1 &
 fi
 
 # Tell K.OS Home this app is open, also when Steam started it (a Steam tile),
@@ -60,6 +60,9 @@ if [ "${KOS_GAMESCOPE:-}" = "1" ]; then
     # gamescope test session: gamescope only shows X11 windows
     FLAGS+=("--ozone-platform=x11")
 fi
+
+# No scrollbar on the TV apps (round 28: Netflix showed one on the right)
+[ "${MODE}" != "browser" ] && FLAGS+=("--hide-scrollbars")
 
 if [ "${MODE}" = "tv" ]; then
     # A smart TV browser name (Samsung Tizen). Without it YouTube sends a computer

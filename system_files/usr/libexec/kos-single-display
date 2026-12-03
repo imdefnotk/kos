@@ -64,15 +64,27 @@ MAIN_FILE = os.path.join(os.path.dirname(OFF_LIST), "main-display")
 CONNECTOR_PREFIXES = ("DP-", "HDMI-", "eDP-", "DVI-", "VGA-", "USB-C-", "DSI-")
 
 
-def remember_main(name):
-    """Writes the main display's name (like DP-1) for the gamescope session,
-    which has no KDE display settings and must be told which screen to use."""
+def mode_lines(out):
+    """Refresh rate and size of the display's current mode, as lines 2 and 3 of
+    the main-display file ("240" and "2560x1440"), or "" if unknown."""
+    try:
+        mode = next(m for m in out.get("modes", []) if str(m.get("id")) == str(out.get("currentModeId")))
+        return "%d\n%dx%d\n" % (round(float(mode["refreshRate"])), int(mode["size"]["width"]), int(mode["size"]["height"]))
+    except (StopIteration, KeyError, TypeError, ValueError):
+        return ""
+
+
+def remember_main(out):
+    """Writes the main display's name (like DP-1), refresh rate and size for the
+    gamescope session, which has no KDE display settings: without them it used
+    the screen's default mode, often 60 Hz on a 240 Hz monitor (round 28)."""
+    name = out.get("name")
     if not name or not str(name).startswith(CONNECTOR_PREFIXES):
         return
     try:
         os.makedirs(os.path.dirname(MAIN_FILE), exist_ok=True)
         with open(MAIN_FILE, "w", encoding="utf-8") as f:
-            f.write(name + "\n")
+            f.write(name + "\n" + mode_lines(out))
     except OSError:
         pass
 
@@ -97,7 +109,7 @@ def main():
     enabled = [o for o in outs if o.get("enabled")]
     if len(enabled) <= 1:
         if enabled and not dry:
-            remember_main(enabled[0].get("name"))
+            remember_main(enabled[0])
         print("one display on: nothing to do")
         return 0
 
@@ -107,7 +119,7 @@ def main():
         return (prio, -area(o))
     keep = sorted(enabled, key=rank)[0]
     if not dry:
-        remember_main(keep.get("name"))
+        remember_main(keep)
     others = [o for o in enabled if o is not keep]
     print("keeping: %s" % keep.get("name"))
     args = ["kscreen-doctor"] + ["output.%s.disable" % o.get("name") for o in others]

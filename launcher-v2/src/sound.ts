@@ -18,6 +18,7 @@ export type SoundName =
   | "edge";
 
 import { watchPresses } from "./input";
+import { homeFocused, watchFront } from "./front";
 
 // Round 23: Yeni's home screen music (launcher/audio/kos-yeni-ambient.ogg,
 // made by art/make_yeni_ambient.py), played by Klasik's music player
@@ -92,8 +93,8 @@ async function busyElsewhere(): Promise<boolean> {
   }
 }
 async function syncDuck() {
-  const away = !document.hasFocus() && (await busyElsewhere());
-  window.KOSAudio?.duck(document.hidden || (away && !document.hasFocus())); // still away after the check
+  const away = !homeFocused() && (await busyElsewhere());
+  window.KOSAudio?.duck(document.hidden || (away && !homeFocused())); // still away after the check
 }
 
 // Only on K.OS Home itself (not in the Quick Menu window, which is menu.html)
@@ -112,11 +113,10 @@ if (!location.pathname.endsWith("menu.html")) {
     syncDuck();
   };
   document.head.appendChild(script);
-  window.addEventListener("blur", syncDuck);
-  window.addEventListener("focus", syncDuck);
+  watchFront(syncDuck);
   document.addEventListener("visibilitychange", syncDuck);
   setInterval(() => {
-    if (!document.hasFocus()) syncDuck();
+    if (!homeFocused()) syncDuck();
   }, 3000);
 }
 // Controller presses are not key presses for the browser, so they wake the

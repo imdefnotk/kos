@@ -64,7 +64,8 @@ LINUX_APPS = {
     "hbomax": ["/usr/bin/kos-webapp", "app", "https://www.hbomax.com", "hbomax"],
     # Xbox Bulut Oyun (xcloud) is out for now (round 18)
     "youtube": ["/usr/bin/kos-webapp", "tv", "https://www.youtube.com/tv", "youtube"],
-    "spotify": ["/usr/bin/kos-webapp", "app", "https://open.spotify.com", "spotify"],
+    # The real Spotify app (round 28), the web player if it is not installed yet
+    "spotify": ["/usr/libexec/kos-spotify"],
     "browser": ["/usr/bin/kos-webapp", "browser", "https://www.google.com", "browser"],
     "steam": ["steam", "steam://open/bigpicture"],
     # Epic, GOG and Amazon games (round 25; Flatpak from kos-flatpak-setup)
@@ -1832,7 +1833,13 @@ def open_news(kind, value):
         if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
             return False
         LAST_START[0] = time.monotonic()
-        open_steam_url("steam://store/%d" % value)
+        if IS_WINDOWS or not shutil.which("steam"):
+            open_steam_url("steam://store/%d" % value)
+            return True
+        # Big Picture first, like the Steam tile: a store link alone opened in
+        # Steam's hidden desktop window (owner test, round 28)
+        focus_action("steam")
+        run_detached(["bash", "-c", "steam steam://open/bigpicture; sleep 3; steam steam://store/%d" % value])
         return True
     host = urlparse(value).hostname if isinstance(value, str) and value.startswith("https://") else None
     if not host or not any(host == h or host.endswith("." + h) for h in NEWS_HOSTS):
