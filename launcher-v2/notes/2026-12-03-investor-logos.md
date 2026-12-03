@@ -17,3 +17,8 @@ on the app tiles. Release build: delete the folder, then remove this feature.
 - **Yeni:** `src/demo.ts`. `AppMark` shows the logo (store) or the icon
   (dock, Quick Menu). A `-hero` picture fills the Home background when that
   app is chosen. HBO Max's black logo is shown white on the dark tiles.
+
+**Hero pictures (29b).** Picked from each company's own site, listed in
+`D:\KOS-demo-art\SOURCES.txt`: Netflix and HBO Max home page poster walls,
+Spotify Wrapped 2026, the Steam About illustration, Heroic's share image,
+YouTube Premium's background (a plain gradient: YouTube offers no key art).
