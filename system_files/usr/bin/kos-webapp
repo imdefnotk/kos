@@ -55,6 +55,9 @@ FLAGS=(
     "--no-default-browser-check"
     "--password-store=basic"
     "--start-fullscreen"
+    # Text fields tell K.OS when they get the focus: the K.OS keyboard comes up
+    # (round 28, /usr/libexec/kos-text-watch)
+    "--force-renderer-accessibility"
 )
 if [ "${KOS_GAMESCOPE:-}" = "1" ]; then
     # gamescope test session: gamescope only shows X11 windows
@@ -69,7 +72,7 @@ if [ "${MODE}" = "tv" ]; then
     # back from youtube.com/tv to the normal site. Check it still works after
     # YouTube changes: the TV screen has big tiles and its own on-screen keyboard.
     TV_AGENT="Mozilla/5.0 (SMART-TV; Linux; Tizen 6.0) AppleWebKit/537.36 (KHTML, like Gecko) 76.0.3809.146/6.0 TV Safari/537.36"
-    exec flatpak run "${BROWSER_ID}" "${FLAGS[@]}" "--user-agent=${TV_AGENT}" "--app=${URL}"
+    exec flatpak run --env=ACCESSIBILITY_ENABLED=1 "${BROWSER_ID}" "${FLAGS[@]}" "--user-agent=${TV_AGENT}" "--app=${URL}"
 elif [ "${MODE}" = "app" ]; then
     # TV size: the page is laid out as on a 720p screen (1.5x at 1080p, 3x at
     # 4K), so Netflix, HBO Max and Spotify read from the couch. Their real TV
@@ -82,7 +85,7 @@ outs.sort(key=lambda o: o.get("priority") or 99)
 mode = next(m for m in outs[0]["modes"] if str(m["id"]) == str(outs[0]["currentModeId"]))
 print(max(1.0, round(mode["size"]["height"] / 720, 2)))
 ' 2>/dev/null)"
-    exec flatpak run "${BROWSER_ID}" "${FLAGS[@]}" "--force-device-scale-factor=${ZOOM:-1.5}" "--app=${URL}"
+    exec flatpak run --env=ACCESSIBILITY_ENABLED=1 "${BROWSER_ID}" "${FLAGS[@]}" "--force-device-scale-factor=${ZOOM:-1.5}" "--app=${URL}"
 else
-    exec flatpak run "${BROWSER_ID}" "${FLAGS[@]}" "${URL}"
+    exec flatpak run --env=ACCESSIBILITY_ENABLED=1 "${BROWSER_ID}" "${FLAGS[@]}" "${URL}"
 fi

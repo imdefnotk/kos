@@ -21,6 +21,10 @@
 //                    keyboard (Xbox button + Y: the K.OS keyboard, only over a
 //                    web app; Steam and games keep Steam's own keyboard)
 //                    close (close the Quick Menu)
+//                    esc-hold (Escape held 1 s on a keyboard: K.OS Home, only
+//                    over a web app)
+//   from kos-text-watch: keyboard-show (a text field got focus in a web app:
+//                    the K.OS keyboard, never toggled off)
 //   from kos-boot-windows (Steam tile under gamescope):
 //                    windows (K.OS Home in front, power menu on "Windows'a Geç")
 //                    pad <BUTTON> <1|0> (a controller button down or up, sent
@@ -865,6 +869,8 @@ function handleLink(line) {
   else if (cmd === 'close') { hideMenu(true); }
   else if (cmd === 'steam') { steamMenuAt = Date.now(); }
   else if (cmd === 'keyboard') { keyboardOverWebapp(); }
+  else if (cmd === 'keyboard-show') { if (!keyboardMode && !menuOpen) { keyboardOverWebapp(); } }
+  else if (cmd === 'esc-hold') { webappInFront().then((yes) => { if (yes) { goHome(); } }); }
   else if (cmd === 'apps') { showApps(); }
   else if (cmd === 'windows') {
     goHome();
@@ -926,13 +932,19 @@ function showApps() {
 
 // Xbox + Y: the keyboard only over a K.OS web app (Netflix, İnternet, YouTube).
 // In Steam and in games, Steam's own keyboard is the one to use.
+// A K.OS web app (not a game) is in front. A web app opened from its Steam
+// tile runs as a non-Steam game: Steam gives those ids of 2^31 and up.
+async function webappInFront() {
+  if (homeInFront()) { return false; }
+  const r = await runningState();
+  const steamGame = r && r.appid > 0 && r.appid < 2147483648;
+  return !!(r && r.ok && r.webapps && !steamGame);
+}
+
 async function keyboardOverWebapp() {
   if (keyboardMode) { hideMenu(true); return; }
-  const r = await runningState();
-  // A web app opened from its Steam tile runs as a non-Steam game: Steam gives
-  // those ids of 2^31 and up. A real Steam game in front keeps Steam's keyboard.
-  const steamGame = r && r.appid > 0 && r.appid < 2147483648;
-  if (r && r.ok && r.webapps && !steamGame) { showKeyboard(); }
+  // A real Steam game in front keeps Steam's keyboard
+  if (await webappInFront()) { showKeyboard(); }
 }
 
 const KEY_COMBO = /^KEY_[A-Z0-9_]+(\+KEY_[A-Z0-9_]+){0,3}$/;

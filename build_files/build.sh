@@ -10,6 +10,8 @@ echo "Building K.OS target: ${KOS_TARGET} (${KOS_SESSION_MODE})"
 
 # 0. Extra packages: python3-evdev lets kos-remote turn the controller into a TV remote
 dnf5 -y install python3-evdev || dnf -y install python3-evdev
+# kos-text-watch (round 28): the accessibility library, to see text fields get the focus
+dnf5 -y install --skip-unavailable python3-gobject at-spi2-core
 python3 -c "import evdev; from evdev import ff, UInput"
 command -v gdbus
 
@@ -103,6 +105,8 @@ if [ "${IS_DECK}" = "0" ]; then
     test -x /usr/bin/kos-start-session
     test -x /usr/libexec/kos-shell
     test -x /usr/libexec/kos-spotify
+    /usr/libexec/kos-text-watch --self-test
+    python3 -c 'import gi; gi.require_version("Atspi", "2.0"); from gi.repository import Atspi'
     command -v kwin_wayland
     # gamescope test session (kos-gamescope-test): gamescope must be in the image
     command -v gamescope

@@ -21,4 +21,5 @@ print(next(m for m in outs[0]["modes"] if str(m["id"]) == str(outs[0]["currentMo
 # gamescope has no kscreen-doctor: the size the K.OS session saved
 [ -n "${H}" ] || H="$(sed -n 3p "${XDG_STATE_HOME:-${HOME}/.local/state}/kos/main-display" 2>/dev/null | cut -dx -f2)"
 ZOOM="$(python3 -c "import sys; print(max(1.0, round(int(sys.argv[1]) / 720, 2)))" "${H:-1080}" 2>/dev/null)"
-exec flatpak run "${APP}" "--force-device-scale-factor=${ZOOM:-1.5}"
+# Accessibility on: its search field brings up the K.OS keyboard (kos-text-watch)
+exec flatpak run --env=ACCESSIBILITY_ENABLED=1 "${APP}" "--force-device-scale-factor=${ZOOM:-1.5}" --force-renderer-accessibility

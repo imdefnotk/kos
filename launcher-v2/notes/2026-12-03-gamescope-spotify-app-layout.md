@@ -43,3 +43,21 @@ app mark for the Quick Menu. Without the Flatpak it opens the web player.
   (`navigation.ts`, `focusOn`). "Açık" labels at the sofa text size.
 - Hint bar: "K.OS hazır. K.OS" (tiny, says nothing) is gone; only the offline
   note shows, at readable size.
+
+## Round 28b: keyboard on its own, leaving with a keyboard
+
+- **K.OS keyboard on a text field.** `/usr/libexec/kos-text-watch` (started by
+  `kos-shell`) listens to the accessibility bus (AT-SPI). When an editable
+  field in Chrome or Spotify gets the focus, it sends `keyboard-show` to the
+  shell, which shows the K.OS keyboard only if a web app is in front (never a
+  game, never toggled off). Chrome and Spotify start with
+  `--force-renderer-accessibility` and `ACCESSIBILITY_ENABLED=1`. A Chrome
+  extension was not used: branded Chrome ignores `--load-extension` since 137.
+- **Leaving with a keyboard.** `kos-input` now listens to real keyboards
+  (never grabs them). Escape held 1 second sends `esc-hold`; the shell goes to
+  K.OS Home if a web app is in front. The app keeps running (close it from the
+  Quick Menu). Opening a web app says how to leave: hold B or Esc.
+
+Not tested on the console. If the keyboard does not come up, look for
+"kos-text:" lines in `~/.local/state/kos/session.log`. Mouse only (no
+keyboard, no controller) still has no way out.

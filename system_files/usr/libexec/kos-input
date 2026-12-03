@@ -17,6 +17,9 @@ K.OS owns the controller, like a console does:
   - Xbox button + Y = the K.OS on-screen keyboard over a K.OS web app
     (Netflix, İnternet, YouTube). Steam and games keep Steam's own keyboard.
   - Xbox button + X = Açık uygulamalar: the open game and apps, to switch.
+  - Keyboard: holding Escape for 1 second over a K.OS web app (Netflix,
+    HBO Max, YouTube, Spotify, İnternet) goes to K.OS Home, like the Xbox
+    button. Keyboards are only listened to, never taken over (round 28).
   - Xbox button + Menu = Steam's own Xbox button (Steam's menu in Big Picture:
     settings, Exit Big Picture, power). Hold the Xbox button, press Menu.
   - every button can do something else, per game: another controller button,
@@ -954,8 +957,28 @@ def is_real_controller(dev):
     return True
 
 
+def is_real_keyboard(dev):
+    """A real keyboard (not a controller, not a device made by a program)."""
+    try:
+        keys = set(dev.capabilities(absinfo=False).get(e.EV_KEY, []))
+    except OSError:
+        return False
+    if not {e.KEY_ESC, e.KEY_A, e.KEY_ENTER} <= keys or e.BTN_SOUTH in keys:
+        return False
+    try:
+        sys_path = os.path.realpath("/sys/class/input/%s/device" % os.path.basename(dev.path))
+    except OSError:
+        return False
+    return "/devices/virtual/input/" not in sys_path + "/" or "/uhid/" in sys_path
+
+
+ESC_HOLD = 1.0  # seconds, like holding B in a web app (kos-remote)
+
+
 class Layer:
     def __init__(self):
+        self.kbds = {}           # path -> keyboard, listened to only (never grabbed)
+        self.esc_at = None       # when Escape went down, None when up or already sent
         self.pads = {}
         self.ignored = set()
         self.broken = set()
@@ -997,11 +1020,15 @@ class Layer:
             self.ignored.clear()
             self.broken.clear()
         for path in evdev.list_devices():
-            if path in self.pads or path in self.ignored or path in self.broken:
+            if path in self.pads or path in self.kbds or path in self.ignored or path in self.broken:
                 continue
             try:
                 dev = evdev.InputDevice(path)
             except OSError:
+                continue
+            if is_real_keyboard(dev):
+                self.kbds[path] = dev
+                log.info("keyboard listened to (Escape hold): %s %s", dev.name, path)
                 continue
             if not is_real_controller(dev):
                 self.ignored.add(path)
@@ -1076,10 +1103,12 @@ class Layer:
             fds = {}
             if self.link.sock:
                 fds[self.link.sock.fileno()] = (None, "link")
+            for path, k in self.kbds.items():
+                fds[k.fd] = (path, "kbd")
             for path, p in self.pads.items():
                 fds[p.dev.fd] = (path, "real")
                 fds[p.clone.fd] = (path, "clone")
-            timeout = TICK if any(p.busy() for p in self.pads.values()) else 0.5
+            timeout = TICK if self.esc_at is not None or any(p.busy() for p in self.pads.values()) else 0.5
             try:
                 ready = select.select(list(fds), [], [], timeout)[0] if fds else (time.sleep(timeout) or [])
             except (OSError, ValueError):
@@ -1089,6 +1118,9 @@ class Layer:
                 path, kind = fds[fd]
                 if kind == "link":
                     self.link_lines(self.link.read() if self.link.sock else [])
+                    continue
+                if kind == "kbd":
+                    self.keyboard(path, now)
                     continue
                 pad = self.pads.get(path)
                 if not pad:
@@ -1112,11 +1144,24 @@ class Layer:
                 if pad.menu != ui:
                     log.info("controller now drives %s", "K.OS" if ui else "the game or app in front (K.OS link lost)")
                     pad.set_menu(ui)
+            if self.esc_at is not None and now - self.esc_at >= ESC_HOLD:
+                self.esc_at = None
+                # The shell checks that a web app is in front (never a game)
+                self.link.send("esc-hold")
             for path, pad in list(self.pads.items()):
                 try:
                     pad.tick(now)
                 except OSError:
                     self.drop(path, "controller gone")
+
+    def keyboard(self, path, now):
+        try:
+            for ev in self.kbds[path].read():
+                if ev.type == e.EV_KEY and ev.code == e.KEY_ESC and ev.value != 2:
+                    self.esc_at = now if ev.value == 1 else None
+        except OSError:
+            self.kbds.pop(path).close()
+            self.esc_at = None
 
     def send_pad_count(self):
         """Tells K.OS Home how many controllers are connected (for its controller

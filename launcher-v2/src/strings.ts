@@ -23,6 +23,8 @@ export const T = {
   closing: "Oyun kapatılıyor...",
   closeFailed: "Oyun kapatılamadı.",
   appOpening: (name: string) => `${name} açılıyor...`,
+  // Web apps (round 28): how to leave, with a controller or a keyboard
+  appOpeningWeb: (name: string) => `${name} açılıyor. Çıkmak için B'yi ya da Esc'yi basılı tut.`,
   appMissing: (name: string) => `${name} bu konsolda bulunamadı.`,
   appFailed: (name: string) => `${name} açılamadı.`,
   noInternet: (name: string) => `İnternet bağlantısı yok. ${name} için internete bağlan.`,

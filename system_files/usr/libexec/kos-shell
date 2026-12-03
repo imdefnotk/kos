@@ -34,6 +34,11 @@ fi
 owner_pid="$(busctl --user status org.kde.kglobalaccel 2>/dev/null | sed -n 's/^PID=//p')"
 step "shortcut service owner: ${owner_pid:-none} $(cat "/proc/${owner_pid:-0}/comm" 2>/dev/null)"
 
+# The K.OS keyboard comes up by itself when a text field in a web app gets
+# the focus (round 28, /usr/libexec/kos-text-watch)
+pkill -u "$(id -u)" -f /usr/libexec/kos-text-watch >/dev/null 2>&1 || true
+nohup /usr/libexec/kos-text-watch >> "${LOG}" 2>&1 &
+
 step "setup"
 timeout 60 /usr/libexec/kos-firstboot-setup >> "${LOG}" 2>&1 || step "setup did not finish"
 timeout 20 /usr/libexec/kos-single-display >/dev/null 2>&1 || true

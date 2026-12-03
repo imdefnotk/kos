@@ -48,6 +48,8 @@ const sorts = [
   { id: "time", label: "Oyun süresine göre" },
 ];
 const HOME_VISIBLE = 7;
+// K.OS web apps (kos-remote and Escape hold work there)
+const WEB_APPS = new Set(["netflix", "hbomax", "youtube", "spotify", "browser"]);
 
 // Round 13b: the line under a game's title says something true about it
 // instead of the same slogan for every game
@@ -358,7 +360,7 @@ export default function App() {
       notify(T.noInternet(app.name), "error");
       return;
     }
-    notify(T.appOpening(app.name));
+    notify(WEB_APPS.has(app.id) ? T.appOpeningWeb(app.name) : T.appOpening(app.name));
     const result = await actions.openApp(app.id);
     if (!result.ok)
       notify(
