@@ -28,6 +28,7 @@ import {
 } from "./ui";
 import { SettingsView } from "./Settings";
 import { NewsView } from "./News";
+import { demoArt, useDemoArt } from "./demo";
 import { homeFocused, watchFront } from "./front";
 
 type Screen = "home" | "library" | "news" | "store" | "settings";
@@ -99,6 +100,7 @@ function HeroTitle({ name, logo }: { name: string; logo: string }) {
 }
 
 export default function App() {
+  useDemoArt(); // investor build pictures (demo.ts) redraw Home once known
   const [mode] = useState(() => new URLSearchParams(window.location.search).get("state"));
   const [loading, setLoading] = useState(true);
   const [screen, setScreen] = useState<Screen>("home");
@@ -821,9 +823,14 @@ export default function App() {
           data-kind={selected.type === "app" ? selected.app.kind : ""}
         >
           {/* keyed: a new app's letter fades in instead of switching at once (round 14) */}
-          <span className="k-monogram" key={selected.type === "app" ? selected.app.id : ""}>
-            {selected.type === "app" ? selected.app.mark : ""}
-          </span>
+          {selected.type === "app" && demoArt(selected.app.kind, "hero") ? (
+            // Investor build: the app's own picture (demo.ts)
+            <img className="k-app-hero" key={selected.app.id} src={demoArt(selected.app.kind, "hero")} alt="" decoding="async" />
+          ) : (
+            <span className="k-monogram" key={selected.type === "app" ? selected.app.id : ""}>
+              {selected.type === "app" ? selected.app.mark : ""}
+            </span>
+          )}
         </div>
       </div>
       <div className="world-vignette" />
@@ -1110,7 +1117,7 @@ export default function App() {
                           onFocus={() => setHomeIndex(itemIndex)}
                           onClick={() => activateApp(item.app)}
                         >
-                          <AppMark kind={item.app.kind} mark={item.app.mark} />
+                          <AppMark kind={item.app.kind} mark={item.app.mark} small />
                           {/* Round 13b: the chosen app shows its name above it */}
                           <span className="k-dock-label" aria-hidden="true">
                             {item.app.name}

@@ -1847,6 +1847,20 @@ def open_news(kind, value):
     return open_app("browser", value)[1] is None
 
 
+# Investor build only (round 29): real app logos and pictures, copied from
+# D:\KOS-demo-art by /usr/libexec/kos-demo-art. Never in the repo or the image.
+# KOS_DEMO_ART points elsewhere (Windows dev preview: D:\KOS-demo-art).
+DEMO_ART_DIR = os.environ.get("KOS_DEMO_ART") or os.path.join(os.path.expanduser("~"), ".local", "share", "kos", "demo-art")
+DEMO_ART_NAME = re.compile(r"^[a-z0-9]+-(logo|icon|hero)\.(png|jpe?g|webp|svg)$")
+
+
+def demo_art_files():
+    try:
+        return sorted(n for n in os.listdir(DEMO_ART_DIR) if DEMO_ART_NAME.match(n))
+    except OSError:
+        return []
+
+
 UI_THEMES = ("klasik", "yeni")
 
 
@@ -2174,6 +2188,17 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/ui-theme":
             yeni_ok = os.path.isfile(os.path.join(self.server.root, "yeni", "index.html"))
             self.send_json({"ok": True, "theme": ui_theme(), "themes": list(UI_THEMES), "yeniInstalled": yeni_ok})
+            return
+
+        if path == "/api/demo-art":
+            self.send_json({"ok": True, "files": demo_art_files()})
+            return
+        if path.startswith("/demo-art/"):
+            name = path[len("/demo-art/"):]
+            if name in demo_art_files():
+                self.send_file(os.path.join(DEMO_ART_DIR, name), cache_seconds=3600)
+            else:
+                self.send_json({"ok": False, "error": "not found"}, 404)
             return
 
         if path.startswith("/api/"):

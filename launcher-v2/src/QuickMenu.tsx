@@ -592,7 +592,7 @@ export default function QuickMenu() {
                           K<span>.</span>
                         </span>
                       ) : (
-                        <AppMark kind={entry.kind} mark={app?.mark ?? ""} />
+                        <AppMark kind={entry.kind} mark={app?.mark ?? ""} small />
                       )}
                     </span>
                   )}

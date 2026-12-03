@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# K.OS investor build only (round 29): real app logos and pictures.
+# Copies the KOS-demo-art folder from a Windows drive (for example
+# D:\KOS-demo-art) to ~/.local/share/kos/demo-art, where K.OS Home finds them.
+# The pictures never go into the K.OS repo or image. When no Windows drive has
+# the folder any more, the copy is deleted too and the K.OS look comes back.
+# Drives are opened read-only, like kos-diag. Started by kos-shell.
+# File names: <app>-logo|icon|hero.png|jpg|webp|svg (netflix-logo.svg ...).
+set -uo pipefail
+
+WIN_DIR="KOS-demo-art"
+DEST="${HOME}/.local/share/kos/demo-art"
+REMEMBER="${HOME}/.config/kos/demo-art-drive"
+LOG="${XDG_STATE_HOME:-${HOME}/.local/state}/kos/session.log"
+log() { printf '%s kos-demo-art: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "${LOG}"; }
+
+command -v udisksctl >/dev/null 2>&1 || exit 0
+found=""
+looked=0
+
+mirror() {
+    # Only picture files with the expected names, at most 30 MB each
+    local tmp="${DEST}.new" f n
+    rm -rf "${tmp}" && mkdir -p "${tmp}" || return 1
+    for f in "$1"/*; do
+        n="$(basename "${f}" | tr 'A-Z' 'a-z')"
+        [[ "${n}" =~ ^[a-z0-9]+-(logo|icon|hero)\.(png|jpg|jpeg|webp|svg)$ ]] || continue
+        [ -f "${f}" ] && [ "$(stat -c %s "${f}")" -le 31457280 ] && cp "${f}" "${tmp}/${n}"
+    done
+    rm -rf "${DEST}" && mv "${tmp}" "${DEST}"
+    log "copied $(ls "${DEST}" | wc -l) pictures from $1"
+}
+
+try_drive() {
+    local dev="$1" mp we_mounted=""
+    mp="$(findmnt -no TARGET --source "${dev}" 2>/dev/null | head -n 1)"
+    if [ -z "${mp}" ]; then
+        mp="$(udisksctl mount --no-user-interaction -b "${dev}" -o ro 2>/dev/null | sed -n 's/^Mounted .* at \(.*\)$/\1/p' | sed 's/\.$//')"
+        [ -n "${mp}" ] || return 1
+        we_mounted="yes"
+    fi
+    looked=$(( looked + 1 ))
+    if [ -d "${mp}/${WIN_DIR}" ]; then
+        mirror "${mp}/${WIN_DIR}" && found="${dev}"
+        mkdir -p "$(dirname "${REMEMBER}")"
+        lsblk -no UUID "${dev}" > "${REMEMBER}" 2>/dev/null
+    fi
+    [ -n "${we_mounted}" ] && udisksctl unmount --no-user-interaction -b "${dev}" >/dev/null 2>&1
+    [ -n "${found}" ]
+}
+
+if [ -s "${REMEMBER}" ]; then
+    dev="$(blkid -U "$(cat "${REMEMBER}")" 2>/dev/null)"
+    [ -n "${dev}" ] && try_drive "${dev}"
+fi
+if [ -z "${found}" ]; then
+    while read -r _ dev; do
+        try_drive "${dev}" && break
+    done < <(lsblk -rno PATH,FSTYPE,LABEL 2>/dev/null | awk '$2 == "ntfs" { print ($3 == "" ? 1 : 0), $1 }' | sort -s -k1,1)
+fi
+# Every Windows drive was readable and none has the folder: back to the K.OS look
+if [ -z "${found}" ] && [ "${looked}" -gt 0 ] && [ -d "${DEST}" ]; then
+    rm -rf "${DEST}"
+    log "no ${WIN_DIR} folder on Windows any more, pictures removed"
+fi
+exit 0

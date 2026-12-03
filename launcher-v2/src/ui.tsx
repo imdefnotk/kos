@@ -3,6 +3,7 @@ import { rememberFocus } from "./navigation";
 import * as actions from "./actions";
 import { T } from "./strings";
 import type { Game } from "./data";
+import { demoArt, useDemoArt } from "./demo";
 
 export type IconName =
   | "home"
@@ -294,8 +295,19 @@ export function Art({
     </div>
   );
 }
-export function AppMark({ kind, mark }: { kind: string; mark: string }) {
+export function AppMark({ kind, mark, small = false }: { kind: string; mark: string; small?: boolean }) {
+  useDemoArt();
   const icon: Record<string, IconName> = { browser: "globe", steam: "steam", windows: "windows", youtube: "screen", spotify: "headphones", heroic: "store" };
+  // Investor build: the company's own logo when D:\KOS-demo-art has one (demo.ts)
+  // small places (dock, Quick Menu) take the square icon, a wordmark is unreadable there
+  const logo = small ? (demoArt(kind, "icon") ?? demoArt(kind, "logo")) : (demoArt(kind, "logo") ?? demoArt(kind, "icon"));
+  if (logo) {
+    return (
+      <span className={`app-mark app-${kind} is-logo`}>
+        <img src={logo} alt="" decoding="async" />
+      </span>
+    );
+  }
   return (
     <span className={`app-mark app-${kind}`}>{icon[kind] ? <Icon name={icon[kind]} /> : mark}</span>
   );

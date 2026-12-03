@@ -14,3 +14,4 @@ One note per round, oldest first. Round 23 (Yeni music) is described in
 - [Heroic games in the K.OS game list (round 26)](2026-12-03-heroic-games-in-list.md): which Heroic files are read, game ids, how a Heroic game starts.
 - [Haberler page (round 27)](2026-12-03-haberler.md): Steam deals, Epic free games and game news: sources, cache, what A opens.
 - [gamescope fixes, Spotify app, layout fixes (round 28)](2026-12-03-gamescope-spotify-app-layout.md): focus and controller under gamescope, refresh rate, the real Spotify app, Mağaza and Ayarlar cut-offs.
+- [Real app logos for the investor build (round 29)](2026-12-03-investor-logos.md): D:\KOS-demo-art, kos-demo-art, the helper routes, demo.ts.

@@ -32,6 +32,7 @@ export default defineConfig({
       "/api": "http://127.0.0.1:47800",
       "/audio": "http://127.0.0.1:47800",
       "/js": "http://127.0.0.1:47800",
+      "/demo-art": "http://127.0.0.1:47800",
     },
   },
 });

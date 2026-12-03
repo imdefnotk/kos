@@ -42,6 +42,8 @@ nohup /usr/libexec/kos-text-watch >> "${LOG}" 2>&1 &
 step "setup"
 timeout 60 /usr/libexec/kos-firstboot-setup >> "${LOG}" 2>&1 || step "setup did not finish"
 timeout 20 /usr/libexec/kos-single-display >/dev/null 2>&1 || true
+# Investor build: real app logos from D:\KOS-demo-art (round 29)
+timeout 20 /usr/libexec/kos-demo-art >/dev/null 2>&1 || true
 
 if ! pgrep -x steam >/dev/null 2>&1; then
     step "starting Steam"
