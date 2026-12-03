@@ -59,5 +59,9 @@ app mark for the Quick Menu. Without the Flatpak it opens the web player.
   Quick Menu). Opening a web app says how to leave: hold B or Esc.
 
 Not tested on the console. If the keyboard does not come up, look for
-"kos-text:" lines in `~/.local/state/kos/session.log`. Mouse only (no
-keyboard, no controller) still has no way out.
+"kos-text:" lines in `~/.local/state/kos/session.log`.
+
+- **Leaving with a mouse (28c).** Holding the right mouse button for 1 second
+  does the same as holding Escape (`kos-input` listens to mice too). B on the
+  controller while the K.OS keyboard is open closes only the keyboard; the
+  app stays, and the focused field does not bring it back.

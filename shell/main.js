@@ -21,7 +21,7 @@
 //                    keyboard (Xbox button + Y: the K.OS keyboard, only over a
 //                    web app; Steam and games keep Steam's own keyboard)
 //                    close (close the Quick Menu)
-//                    esc-hold (Escape held 1 s on a keyboard: K.OS Home, only
+//                    esc-hold (Escape or the right mouse button held 1 s: K.OS Home, only
 //                    over a web app)
 //   from kos-text-watch: keyboard-show (a text field got focus in a web app:
 //                    the K.OS keyboard, never toggled off)

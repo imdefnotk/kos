@@ -17,9 +17,10 @@ K.OS owns the controller, like a console does:
   - Xbox button + Y = the K.OS on-screen keyboard over a K.OS web app
     (Netflix, İnternet, YouTube). Steam and games keep Steam's own keyboard.
   - Xbox button + X = Açık uygulamalar: the open game and apps, to switch.
-  - Keyboard: holding Escape for 1 second over a K.OS web app (Netflix,
-    HBO Max, YouTube, Spotify, İnternet) goes to K.OS Home, like the Xbox
-    button. Keyboards are only listened to, never taken over (round 28).
+  - Keyboard and mouse: holding Escape or the right mouse button for 1 second
+    over a K.OS web app (Netflix, HBO Max, YouTube, Spotify, İnternet) goes to
+    K.OS Home, like the Xbox button. Keyboards and mice are only listened to,
+    never taken over (round 28).
   - Xbox button + Menu = Steam's own Xbox button (Steam's menu in Big Picture:
     settings, Exit Big Picture, power). Hold the Xbox button, press Menu.
   - every button can do something else, per game: another controller button,
@@ -958,12 +959,12 @@ def is_real_controller(dev):
 
 
 def is_real_keyboard(dev):
-    """A real keyboard (not a controller, not a device made by a program)."""
+    """A real keyboard or mouse (not a controller, not a device made by a program)."""
     try:
         keys = set(dev.capabilities(absinfo=False).get(e.EV_KEY, []))
     except OSError:
         return False
-    if not {e.KEY_ESC, e.KEY_A, e.KEY_ENTER} <= keys or e.BTN_SOUTH in keys:
+    if e.BTN_SOUTH in keys or not ({e.KEY_ESC, e.KEY_A, e.KEY_ENTER} <= keys or e.BTN_RIGHT in keys):
         return False
     try:
         sys_path = os.path.realpath("/sys/class/input/%s/device" % os.path.basename(dev.path))
@@ -973,12 +974,13 @@ def is_real_keyboard(dev):
 
 
 ESC_HOLD = 1.0  # seconds, like holding B in a web app (kos-remote)
+LEAVE_KEYS = {e.KEY_ESC, e.BTN_RIGHT}
 
 
 class Layer:
     def __init__(self):
-        self.kbds = {}           # path -> keyboard, listened to only (never grabbed)
-        self.esc_at = None       # when Escape went down, None when up or already sent
+        self.kbds = {}           # path -> keyboard or mouse, listened to only (never grabbed)
+        self.esc_at = None       # when Escape or the right mouse button went down, None when up or already sent
         self.pads = {}
         self.ignored = set()
         self.broken = set()
@@ -1028,7 +1030,7 @@ class Layer:
                 continue
             if is_real_keyboard(dev):
                 self.kbds[path] = dev
-                log.info("keyboard listened to (Escape hold): %s %s", dev.name, path)
+                log.info("keyboard or mouse listened to (Escape / right button hold): %s %s", dev.name, path)
                 continue
             if not is_real_controller(dev):
                 self.ignored.add(path)
@@ -1157,7 +1159,7 @@ class Layer:
     def keyboard(self, path, now):
         try:
             for ev in self.kbds[path].read():
-                if ev.type == e.EV_KEY and ev.code == e.KEY_ESC and ev.value != 2:
+                if ev.type == e.EV_KEY and ev.code in LEAVE_KEYS and ev.value != 2:
                     self.esc_at = now if ev.value == 1 else None
         except OSError:
             self.kbds.pop(path).close()
