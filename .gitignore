@@ -13,3 +13,4 @@ launcher/demo-art/*
 # Startup video build scratch (rebuild.sh, frame checks) and upscaler weights
 art/boot/out/
 *.pth
+__pycache__/
