@@ -85,3 +85,6 @@ All notes, by round: [notes/INDEX.md](notes/INDEX.md).
 - [Heroic Games Launcher, no IP on screen (round 25)](notes/2026-12-03-heroic-no-ip.md): how Heroic is installed and opened, and why the IP address is gone.
 - [Heroic games in the K.OS game list (round 26)](notes/2026-12-03-heroic-games-in-list.md): which Heroic files are read, game ids, how a Heroic game starts.
 - [Haberler page (round 27)](notes/2026-12-03-haberler.md): Steam deals, Epic free games and game news: sources, cache, what A opens.
+- [gamescope fixes, Spotify app, layout fixes (round 28)](notes/2026-12-03-gamescope-spotify-app-layout.md): focus and controller under gamescope, refresh rate, the real Spotify app, Mağaza and Ayarlar cut-offs.
+- [Real app logos for the investor build (round 29)](notes/2026-12-03-investor-logos.md): D:\KOS-demo-art, kos-demo-art, the helper routes, demo.ts.
+- [Startup video v6 "Kontak" (round 30)](notes/2026-12-11-startup-video-kontak.md): the new power-on video and sound, how they are made, and how to go back to v5.

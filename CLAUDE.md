@@ -9,7 +9,7 @@ before touching an unfamiliar folder.
 
 - **Investor build, not release.** Rank work by how good the demo feels (polish, speed,
   nothing broken on screen). First power-on setup is deferred.
-- Work happens in numbered **rounds** (latest: 29b). Each round = one commit
+- Work happens in numbered **rounds** (latest: 30). Each round = one commit
   `Round N: <what changed>` plus a note in `launcher-v2/notes/` (Obsidian style, added to
   `notes/INDEX.md` and the list in `launcher-v2/README.md`).
 - Session context lives in `.ai-context/handoff.md` (overwritten each session; older ones are
